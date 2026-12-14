@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/chrismuench/quartermaster-mcp/internal/api"
+	"github.com/chrismuench/quartermaster-mcp/src/internal/api"
 )
 
 type Client struct{ c *api.Client }

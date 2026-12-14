@@ -1,0 +1,43 @@
+# Unraid
+
+## Option A: Community Apps template (manual add)
+
+1. In the Unraid web UI go to **Docker**, **Add Container**.
+2. In **Template**, paste this URL into the template field at the bottom of the dropdown (or copy `unraid/quartermaster.xml` from this repo to `/boot/config/plugins/dockerMan/templates-user/` and pick it from the Template list):
+
+   ```
+   https://raw.githubusercontent.com/chrismuench/quartermaster-mcp/main/unraid/quartermaster.xml
+   ```
+3. Fill in:
+   - **Auth token**: required. Generate one with `openssl rand -hex 24`.
+   - **Overseerr URL / API key** and **Plex URL / token** (and Sonarr/Radarr under Show more settings).
+   - Use your Unraid server's LAN address in the URLs, for example `http://192.168.1.10:5055`. `localhost` inside a container means the container itself.
+4. **Apply**.
+
+The first image pull needs the package to be public: see [Releasing](releasing.md).
+
+## Option B: no template
+
+**Add Container**, then:
+
+- Name `quartermaster`
+- Repository `ghcr.io/chrismuench/quartermaster-mcp:latest`
+- Add a Port: container 8080, host 8080
+- Add Variables from the [configuration table](configuration.md), including `QUARTERMASTER_AUTH_TOKEN`
+
+## Connect your client
+
+```sh
+claude mcp add --transport http quartermaster http://<unraid-ip>:8080/mcp \
+  --header "Authorization: Bearer <your token>"
+```
+
+Check it is up: open `http://<unraid-ip>:8080/healthz` in a browser, which should say `ok`.
+
+## Updating
+
+Unraid shows an update badge when a new `latest` image is published. Click **apply update**. Pin a version by using a tag such as `:0.1.0` as the repository tag.
+
+## Do not expose it to the internet
+
+Anyone with the token can request media and edit your Plex collections. Keep port 8080 on your LAN or behind a VPN such as Tailscale or WireGuard. If you must put it behind a reverse proxy, use HTTPS and keep the token.

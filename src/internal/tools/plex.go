@@ -7,8 +7,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/chrismuench/quartermaster-mcp/internal/overseerr"
-	"github.com/chrismuench/quartermaster-mcp/internal/plex"
+	"github.com/chrismuench/quartermaster-mcp/src/internal/overseerr"
+	"github.com/chrismuench/quartermaster-mcp/src/internal/plex"
 )
 
 type NoIn struct{}

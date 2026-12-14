@@ -8,7 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/chrismuench/quartermaster-mcp/internal/overseerr"
+	"github.com/chrismuench/quartermaster-mcp/src/internal/overseerr"
 )
 
 var (
