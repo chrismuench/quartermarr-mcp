@@ -243,6 +243,21 @@ func (c *Client) title(ctx context.Context, mediaType string, id int) string {
 	return t
 }
 
+// Me returns the display name of the Overseerr user the client is acting as.
+func (c *Client) Me(ctx context.Context) (string, error) {
+	var out struct {
+		DisplayName string `json:"displayName"`
+		Email       string `json:"email"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/auth/me", nil, nil, &out); err != nil {
+		return "", err
+	}
+	if out.DisplayName != "" {
+		return out.DisplayName, nil
+	}
+	return out.Email, nil
+}
+
 // Normalize lowercases and strips punctuation for title comparison.
 func Normalize(s string) string {
 	var b strings.Builder

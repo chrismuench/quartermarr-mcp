@@ -8,13 +8,14 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/chrismuench/quartermarr-mcp/issues</Support>
   <Project>https://github.com/chrismuench/quartermarr-mcp</Project>
-  <Overview>MCP server that lets an AI assistant request movies and shows in Overseerr, manage Plex collections, and check Sonarr and Radarr. Fill in only the services you use. Your AI client connects to http://[unraid-ip]:8080/mcp with the auth token as a Bearer token.</Overview>
+  <Overview>MCP server that lets an AI assistant request movies and shows in Overseerr, manage Plex collections, and check Sonarr and Radarr. Fill in only the services you use. Your AI client connects to http://[unraid-ip]:8080/mcp with the generated auth token (see logs or appdata/token) as a Bearer token.</Overview>
   <Category>Tools: MediaApp:Other</Category>
   <WebUI></WebUI>
   <TemplateURL>https://raw.githubusercontent.com/chrismuench/quartermarr-mcp/main/unraid/quartermarr.xml</TemplateURL>
-  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <ExtraParams>--restart=unless-stopped --user 99:100</ExtraParams>
   <Config Name="MCP port" Target="8080" Default="8080" Mode="tcp" Description="Port your AI client connects to (endpoint /mcp)." Type="Port" Display="always" Required="true" Mask="false">8080</Config>
-  <Config Name="Auth token" Target="QUARTERMARR_AUTH_TOKEN" Default="" Mode="" Description="Required. At least 16 characters. Make one with: openssl rand -hex 24" Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/quartermarr" Mode="rw" Description="Where the generated auth token is saved." Type="Path" Display="advanced" Required="false" Mask="false">/mnt/user/appdata/quartermarr</Config>
+  <Config Name="Auth token" Target="QUARTERMARR_AUTH_TOKEN" Default="" Mode="" Description="Optional. Leave empty and one is generated on first start (see the container logs or appdata/token). Or set your own, 16+ characters." Type="Variable" Display="advanced" Required="false" Mask="true"/>
   <Config Name="Overseerr URL" Target="OVERSEERR_URL" Default="" Mode="" Description="e.g. http://192.168.1.10:5055" Type="Variable" Display="always" Required="false" Mask="false"/>
   <Config Name="Overseerr API key" Target="OVERSEERR_API_KEY" Default="" Mode="" Description="Optional. Requests are made as the admin who owns the key. Leave empty to sign in with the Plex token instead (requests made as that Plex user)." Type="Variable" Display="always" Required="false" Mask="true"/>
   <Config Name="Plex URL" Target="PLEX_URL" Default="" Mode="" Description="e.g. http://192.168.1.10:32400" Type="Variable" Display="always" Required="false" Mask="false"/>

@@ -21,26 +21,27 @@ One small Go binary or container. Each service is optional: Quartermarr only off
 
 ## Quick start
 
-Docker or Unraid (HTTP, token protected):
-
-```sh
-docker run -d --name quartermarr -p 8080:8080 \
-  -e QUARTERMARR_AUTH_TOKEN=$(openssl rand -hex 24) \
-  -e OVERSEERR_URL=http://192.168.1.10:5055 -e OVERSEERR_API_KEY=... \  # shared server: acts as admin
-  -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... \
-  ghcr.io/chrismuench/quartermarr-mcp:latest
-
-claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
-  --header "Authorization: Bearer <your token>"
-```
-
-Local binary (stdio):
+On your own computer (stdio, simplest: nothing to authenticate):
 
 ```sh
 go install github.com/chrismuench/quartermarr-mcp/src/cmd/quartermarr@latest
 # signs in to Overseerr with your Plex token, so requests are made as you
 claude mcp add quartermarr -e OVERSEERR_URL=http://192.168.1.10:5055 \
   -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... -- quartermarr
+```
+
+Check it works without changing anything: `quartermarr check`.
+
+As a shared server (Docker or Unraid, HTTP; a token is generated on first start and shown in the logs):
+
+```sh
+docker run -d --name quartermarr -p 8080:8080 \
+  -e OVERSEERR_URL=http://192.168.1.10:5055 -e OVERSEERR_API_KEY=... \
+  -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... \
+  ghcr.io/chrismuench/quartermarr-mcp:latest
+
+claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
+  --header "Authorization: Bearer <token from the container logs>"
 ```
 
 ## Documentation

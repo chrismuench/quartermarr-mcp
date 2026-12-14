@@ -4,7 +4,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /quartermarr ./src/cmd/quartermarr
+RUN mkdir /data && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /quartermarr ./src/cmd/quartermarr
 
 FROM gcr.io/distroless/static-debian12:nonroot
 ARG VERSION=dev
@@ -14,9 +14,12 @@ LABEL org.opencontainers.image.title="Quartermarr" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${VERSION}"
 COPY --from=build /quartermarr /quartermarr
-# HTTP mode by default in the image (Unraid and other detached hosts); needs QUARTERMARR_AUTH_TOKEN.
+COPY --from=build --chown=65532:65532 /data /data
+# HTTP mode by default in the image (Unraid and other detached hosts). A bearer token is generated on
+# first start and saved in /data/token unless QUARTERMARR_AUTH_TOKEN is set.
 # For stdio, run with: docker run -i --rm -e QUARTERMARR_LISTEN= ...
-ENV QUARTERMARR_LISTEN=:8080
+ENV QUARTERMARR_LISTEN=:8080 QUARTERMARR_DATA=/data
+VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["/quartermarr", "healthcheck"]
 ENTRYPOINT ["/quartermarr"]

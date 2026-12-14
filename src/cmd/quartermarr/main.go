@@ -3,12 +3,16 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -30,6 +34,9 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck())
+	}
+	if len(os.Args) > 1 && os.Args[1] == "check" {
+		os.Exit(check())
 	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "quartermarr", Version: version}, nil)
 
@@ -77,9 +84,9 @@ func main() {
 // serveHTTP exposes the server over streamable HTTP at /mcp, guarded by a bearer token.
 // It refuses to start without a token because the server holds admin credentials.
 func serveHTTP(ctx context.Context, s *mcp.Server, addr string) {
-	token := os.Getenv("QUARTERMARR_AUTH_TOKEN")
-	if len(token) < 16 {
-		log.Fatal("QUARTERMARR_AUTH_TOKEN (at least 16 characters) is required when QUARTERMARR_LISTEN is set")
+	token, err := resolveToken(os.Getenv("QUARTERMARR_AUTH_TOKEN"), dataDir())
+	if err != nil {
+		log.Fatal(err)
 	}
 	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, nil)
 	mux := http.NewServeMux()
@@ -123,6 +130,82 @@ func healthcheck() int {
 	}
 	resp, err := http.Get("http://" + addr + "/healthz")
 	if err != nil || resp.StatusCode != 200 {
+		return 1
+	}
+	return 0
+}
+
+func dataDir() string {
+	if d := os.Getenv("QUARTERMARR_DATA"); d != "" {
+		return d
+	}
+	return "/data"
+}
+
+// resolveToken returns the bearer token for HTTP mode. An explicit token wins (16+ characters).
+// Otherwise one is generated and saved in dir/token so it survives restarts; if the folder is not
+// writable a temporary token is used (and changes on restart).
+func resolveToken(explicit, dir string) (string, error) {
+	if explicit != "" {
+		if len(explicit) < 16 {
+			return "", fmt.Errorf("QUARTERMARR_AUTH_TOKEN must be at least 16 characters (or leave it empty to auto-generate one)")
+		}
+		return explicit, nil
+	}
+	path := filepath.Join(dir, "token")
+	if b, err := os.ReadFile(path); err == nil {
+		if t := strings.TrimSpace(string(b)); len(t) >= 16 {
+			log.Printf("using saved auth token from %s", path)
+			return t, nil
+		}
+	}
+	buf := make([]byte, 24)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	t := hex.EncodeToString(buf)
+	if err := os.WriteFile(path, []byte(t+"\n"), 0o600); err != nil {
+		log.Printf("WARNING: could not save the token to %s (%v). Using a temporary token that changes on restart. Mount a writable folder at %s, or set QUARTERMARR_AUTH_TOKEN.", path, err, dir)
+	} else {
+		log.Printf("generated an auth token and saved it to %s", path)
+	}
+	log.Printf("AUTH TOKEN (use as the Bearer token in your MCP client): %s", t)
+	return t, nil
+}
+
+// check signs in to each configured service and says who it is acting as. It files nothing.
+func check() int {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	failed, any := false, false
+	if u, k, pt := os.Getenv("OVERSEERR_URL"), os.Getenv("OVERSEERR_API_KEY"), os.Getenv("PLEX_TOKEN"); u != "" && (k != "" || pt != "") {
+		any = true
+		o := overseerr.New(u, k)
+		mode := "API key"
+		if k == "" {
+			o, mode = overseerr.NewWithPlexToken(u, pt), "Plex sign-in"
+		}
+		if who, err := o.Me(ctx); err != nil {
+			failed = true
+			fmt.Printf("Overseerr (%s): FAILED: %v\n", mode, err)
+		} else {
+			fmt.Printf("Overseerr (%s): OK, acting as %s\n", mode, who)
+		}
+	}
+	if u, t := os.Getenv("PLEX_URL"), os.Getenv("PLEX_TOKEN"); u != "" && t != "" {
+		any = true
+		if libs, err := plex.New(u, t).Libraries(ctx); err != nil {
+			failed = true
+			fmt.Printf("Plex: FAILED: %v\n", err)
+		} else {
+			fmt.Printf("Plex: OK, %d libraries\n", len(libs))
+		}
+	}
+	if !any {
+		fmt.Println("nothing configured")
+		return 1
+	}
+	if failed {
 		return 1
 	}
 	return 0

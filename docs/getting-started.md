@@ -49,20 +49,23 @@ Run the container (see [Unraid](unraid.md) for the Unraid way):
 
 ```sh
 docker run -d --name quartermarr -p 8080:8080 \
-  -e QUARTERMARR_AUTH_TOKEN=$(openssl rand -hex 24) \
   -e OVERSEERR_URL=http://192.168.1.10:5055 \
   -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... \
   ghcr.io/chrismuench/quartermarr-mcp:latest
 ```
 
-Connect Claude Code:
+The first start generates a token, saves it in the container's `/data/token` and prints it once in the logs (`docker logs quartermarr`). Mount a volume at `/data` so it survives recreation. Connect Claude Code:
 
 ```sh
 claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
-  --header "Authorization: Bearer <your token>"
+  --header "Authorization: Bearer <token from the container logs>"
 ```
 
-## 3. Try it
+## 3. Check it
+
+With the same variables set, `quartermarr check` signs in to each service and prints who it is acting as. It files nothing.
+
+## 4. Try it
 
 > Request Severance in Overseerr.
 > Make a Plex collection called "Heist Night" in Movies with Heat, Ocean's Eleven and Inside Man.

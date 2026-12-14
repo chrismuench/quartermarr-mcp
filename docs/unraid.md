@@ -10,7 +10,7 @@
    ```
 2. Go to **Docker**, **Add Container**, and choose **quartermarr** from the **Template** dropdown (under "User templates").
 3. Fill in:
-   - **Auth token**: required. Make one with `openssl rand -hex 24` in the terminal.
+   - **Auth token**: leave empty. A token is generated on first start (see "Connect your client").
    - **Overseerr/Seerr URL and API key**, **Plex URL and token**. Sonarr and Radarr are under Show more settings.
    - Use your Unraid server's LAN address in the URLs, for example `http://192.168.1.10:5055`. `localhost` inside a container means the container itself.
    - If port 8080 is already used by another app, change the **host** side of the port (for example 8099). Leave the container side at 8080.
@@ -23,9 +23,13 @@
 - Name `quartermarr`
 - Repository `ghcr.io/chrismuench/quartermarr-mcp:latest`
 - Add a Port: container 8080, host 8080
-- Add Variables from the [configuration table](configuration.md), including `QUARTERMARR_AUTH_TOKEN`
+- Add a Path: container `/data`, host `/mnt/user/appdata/quartermarr`
+- Extra Parameters: `--user 99:100` (so it can write to appdata)
+- Add Variables from the [configuration table](configuration.md)
 
 ## Connect your client
+
+On first start Quartermarr generates a token, saves it in the appdata folder (`/mnt/user/appdata/quartermarr/token`) and prints it once in the container logs (Docker tab, container menu, Logs). Copy it from either place. To choose your own, set the Auth token field (16+ characters).
 
 ```sh
 claude mcp add --transport http quartermarr http://<unraid-ip>:8080/mcp \

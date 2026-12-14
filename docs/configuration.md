@@ -11,7 +11,8 @@ All configuration is by environment variable. A service is enabled only when **b
 | `SONARR_URL` / `SONARR_API_KEY` | optional | Sonarr, Settings, General |
 | `RADARR_URL` / `RADARR_API_KEY` | optional | Radarr, Settings, General |
 | `QUARTERMARR_LISTEN` | optional | Address like `:8080`. Set it to serve MCP over HTTP at `/mcp`. Unset means stdio. The container image sets `:8080`. |
-| `QUARTERMARR_AUTH_TOKEN` | with `LISTEN` | Bearer token, at least 16 characters. Quartermarr refuses to start in HTTP mode without it. |
+| `QUARTERMARR_AUTH_TOKEN` | optional | Bearer token for HTTP mode, at least 16 characters. If unset, one is generated on first start, saved in `QUARTERMARR_DATA/token`, and printed once in the logs. |
+| `QUARTERMARR_DATA` | optional | Folder for the saved token. Default `/data` (a volume in the container). |
 
 ## How Overseerr login works
 
@@ -19,5 +20,7 @@ All configuration is by environment variable. A service is enabled only when **b
 - **API key (shared or admin setups).** If `OVERSEERR_API_KEY` is set it wins. Requests are made as the admin who owns the key and are normally auto-approved. Use this for a shared Unraid container.
 
 At least one service must be configured or the program exits with an error.
+
+Run `quartermarr check` with the same variables set to sign in to each service and print who it is acting as. It files nothing.
 
 Health endpoint: `GET /healthz` (no auth, returns `ok`). The container `HEALTHCHECK` uses it.
