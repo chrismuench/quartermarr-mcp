@@ -7,11 +7,23 @@ Quartermarr runs in one of two modes.
 | **stdio** (default for the binary) | The AI client runs on the same machine and starts Quartermarr itself | Client launches `quartermarr` |
 | **HTTP** (default in the container) | Quartermarr runs on a server (Unraid, a NAS, a VM) and clients connect over the network | Set `QUARTERMARR_LISTEN` and `QUARTERMARR_AUTH_TOKEN` |
 
-## 1. Gather your keys
+## 1. Get your Plex token
 
-Your Plex token ([how to find it](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)) is all you need for Overseerr and Plex: Quartermarr signs in to Overseerr with it, so your requests are made as you. Optionally add the Sonarr and Radarr keys (Settings, General). For a shared server where everyone should act as admin, use an Overseerr API key instead (Settings, General).
+Plex has no "API key"; its equivalent is called the X-Plex-Token. Easiest way: run
 
-## 2a. Local (stdio)
+```sh
+quartermarr plex-login
+```
+
+It prints a link. Open it, approve the sign-in, and the token is printed in your terminal. Nothing is saved.
+
+Manual way (from [Plex support](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)): in Plex Web open any title, click the three dots, **Get Info**, **View XML**, and copy the `X-Plex-Token=` value from the address bar.
+
+## 2. Gather your other keys
+
+Your Plex token (step 1) is all you need for Overseerr and Plex: Quartermarr signs in to Overseerr with it, so your requests are made as you. Optionally add the Sonarr and Radarr keys (Settings, General). For a shared server where everyone should act as admin, use an Overseerr API key instead (Settings, General).
+
+## 3a. Local (stdio)
 
 ```sh
 go install github.com/chrismuench/quartermarr-mcp/src/cmd/quartermarr@latest
@@ -43,7 +55,7 @@ Claude Desktop, in `claude_desktop_config.json`:
 }
 ```
 
-## 2b. Server (HTTP)
+## 3b. Server (HTTP)
 
 Run the container (see [Unraid](unraid.md) for the Unraid way):
 
@@ -61,11 +73,11 @@ claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
   --header "Authorization: Bearer <token from the container logs>"
 ```
 
-## 3. Check it
+## 4. Check it
 
 With the same variables set, `quartermarr check` signs in to each service and prints who it is acting as. It files nothing.
 
-## 4. Try it
+## 5. Try it
 
 > Request Severance in Overseerr.
 > Make a Plex collection called "Heist Night" in Movies with Heat, Ocean's Eleven and Inside Man.

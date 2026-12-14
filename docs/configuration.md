@@ -22,6 +22,6 @@ All configuration is by environment variable. A service is enabled only when **b
 
 At least one service must be configured or the program exits with an error.
 
-Run `quartermarr check` with the same variables set to sign in to each service and print who it is acting as. It files nothing.
+Run `quartermarr plex-login` to get a Plex token (it prints a link to approve in your browser). Run `quartermarr check` with the same variables set to sign in to each service and print who it is acting as. It files nothing.
 
 Health endpoint: `GET /healthz` (no auth, returns `ok`). The container `HEALTHCHECK` uses it.

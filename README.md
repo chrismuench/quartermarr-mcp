@@ -31,7 +31,7 @@ claude mcp add quartermarr -e OVERSEERR_URL=http://192.168.1.10:5055 \
   -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... -- quartermarr
 ```
 
-Check it works without changing anything: `quartermarr check`.
+Need your Plex token? Run `quartermarr plex-login`. To check things work without changing anything: `quartermarr check`.
 
 As a shared server (Docker or Unraid, HTTP; a token is generated on first start and shown in the logs):
 
