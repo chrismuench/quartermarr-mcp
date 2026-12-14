@@ -3,11 +3,14 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/chrismuench/quartermarr-mcp/src/internal/api"
 	"github.com/chrismuench/quartermarr-mcp/src/internal/overseerr"
 )
 
@@ -136,6 +139,9 @@ func RequestByTitle(ctx context.Context, o Seerr, in RequestTitleIn) (RequestOut
 		return RequestOut{Outcome: "already_requested", Title: label, Message: label + " is already " + overseerr.StatusName(pick.Status()) + "."}, nil
 	}
 	info, err := o.Request(ctx, pick.MediaType, pick.ID, in.Seasons, in.Is4K)
+	if isConflict(err) {
+		return RequestOut{Outcome: "already_requested", Title: label, Message: label + " is already requested."}, nil
+	}
 	if err != nil {
 		return RequestOut{}, fmt.Errorf("requesting %s: %w", label, err)
 	}
@@ -144,6 +150,12 @@ func RequestByTitle(ctx context.Context, o Seerr, in RequestTitleIn) (RequestOut
 		msg += " It is waiting for approval in Overseerr."
 	}
 	return RequestOut{Outcome: "requested", Title: label, RequestID: info.ID, Message: msg}, nil
+}
+
+// isConflict reports Overseerr's HTTP 409 ("Request for this media already exists").
+func isConflict(err error) bool {
+	var ae *api.Error
+	return errors.As(err, &ae) && ae.Status == http.StatusConflict
 }
 
 func firstNonEmpty(a, b []overseerr.Result) []overseerr.Result {
@@ -181,6 +193,9 @@ func RegisterOverseerr(s *mcp.Server, o *overseerr.Client) {
 			return nil, RequestOut{}, fmt.Errorf("media_type must be movie or tv")
 		}
 		info, err := o.Request(ctx, in.MediaType, in.TMDBID, in.Seasons, in.Is4K)
+		if isConflict(err) {
+			return nil, RequestOut{Outcome: "already_requested", Message: fmt.Sprintf("%s %d is already requested.", in.MediaType, in.TMDBID)}, nil
+		}
 		if err != nil {
 			return nil, RequestOut{}, err
 		}

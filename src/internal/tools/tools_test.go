@@ -10,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/chrismuench/quartermarr-mcp/src/internal/api"
 	"github.com/chrismuench/quartermarr-mcp/src/internal/overseerr"
 	"github.com/chrismuench/quartermarr-mcp/src/internal/plex"
 )
@@ -17,6 +18,7 @@ import (
 type fakeSeerr struct {
 	results  []overseerr.Result
 	requests []string
+	conflict bool
 }
 
 func (f *fakeSeerr) Search(context.Context, string) ([]overseerr.Result, error) {
@@ -24,6 +26,9 @@ func (f *fakeSeerr) Search(context.Context, string) ([]overseerr.Result, error) 
 }
 func (f *fakeSeerr) Request(_ context.Context, mt string, id int, _ []int, _ bool) (*overseerr.RequestInfo, error) {
 	f.requests = append(f.requests, mt)
+	if f.conflict {
+		return nil, &api.Error{Status: 409, Body: "exists"}
+	}
 	return &overseerr.RequestInfo{ID: 7, Status: 1}, nil
 }
 func (f *fakeSeerr) ListRequests(context.Context, string, int) ([]overseerr.RequestSummary, error) {
@@ -135,5 +140,13 @@ func TestPlexAddCreatesCollection(t *testing.T) {
 		if !strings.Contains(created, want) {
 			t.Fatalf("create call missing %q: %s", want, created)
 		}
+	}
+}
+
+func TestRequestConflictIsAlreadyRequested(t *testing.T) {
+	f := &fakeSeerr{results: []overseerr.Result{movie(1, "Heat", "1995-12-15", 0)}, conflict: true}
+	out, err := RequestByTitle(context.Background(), f, RequestTitleIn{Title: "Heat"})
+	if err != nil || out.Outcome != "already_requested" {
+		t.Fatalf("got %+v err=%v", out, err)
 	}
 }
