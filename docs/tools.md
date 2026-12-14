@@ -16,7 +16,7 @@ How `overseerr_request_title` decides:
 3. Already available or already requested: skip and say so.
 4. TV with no `seasons`: all seasons.
 
-If Overseerr needs admin approval for your account, the response says the request is waiting for approval.
+With Plex sign-in the request is made as you; with an API key it is made as the admin. If Overseerr needs admin approval for your account, the response says the request is waiting for approval.
 
 ## Plex
 

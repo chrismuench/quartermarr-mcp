@@ -9,7 +9,7 @@ Quartermaster runs in one of two modes.
 
 ## 1. Gather your keys
 
-Overseerr API key (Settings, General), Plex token ([how to find it](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)), and optionally the Sonarr and Radarr keys (Settings, General). You only need the services you want.
+Your Plex token ([how to find it](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)) is all you need for Overseerr and Plex: Quartermaster signs in to Overseerr with it, so your requests are made as you. Optionally add the Sonarr and Radarr keys (Settings, General). For a shared server where everyone should act as admin, use an Overseerr API key instead (Settings, General).
 
 ## 2a. Local (stdio)
 
@@ -21,7 +21,7 @@ Claude Code:
 
 ```sh
 claude mcp add quartermaster \
-  -e OVERSEERR_URL=http://192.168.1.10:5055 -e OVERSEERR_API_KEY=... \
+  -e OVERSEERR_URL=http://192.168.1.10:5055 \
   -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... \
   -- quartermaster
 ```
@@ -35,8 +35,7 @@ Claude Desktop, in `claude_desktop_config.json`:
       "command": "quartermaster",
       "env": {
         "OVERSEERR_URL": "http://192.168.1.10:5055",
-        "OVERSEERR_API_KEY": "...",
-        "PLEX_URL": "http://192.168.1.10:32400",
+                "PLEX_URL": "http://192.168.1.10:32400",
         "PLEX_TOKEN": "..."
       }
     }
@@ -51,7 +50,7 @@ Run the container (see [Unraid](unraid.md) for the Unraid way):
 ```sh
 docker run -d --name quartermaster -p 8080:8080 \
   -e QUARTERMASTER_AUTH_TOKEN=$(openssl rand -hex 24) \
-  -e OVERSEERR_URL=http://192.168.1.10:5055 -e OVERSEERR_API_KEY=... \
+  -e OVERSEERR_URL=http://192.168.1.10:5055 \
   -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... \
   ghcr.io/chrismuench/quartermaster-mcp:latest
 ```

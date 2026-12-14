@@ -3,20 +3,69 @@ package overseerr
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/chrismuench/quartermaster-mcp/src/internal/api"
 )
 
-type Client struct{ c *api.Client }
+type Client struct {
+	c         *api.Client
+	plexToken string // set in session mode: log in as the Plex user instead of using an API key
+	mu        sync.Mutex
+}
 
+// New authenticates with an Overseerr API key (acts as the admin who owns the key).
 func New(baseURL, key string) *Client {
 	return &Client{c: api.New(strings.TrimRight(baseURL, "/")+"/api/v1", map[string]string{"X-Api-Key": key})}
+}
+
+// NewWithPlexToken signs in the way the Overseerr web app does: it posts the user's Plex token to
+// /auth/plex and keeps the session cookie, so requests are made as (and limited to) that Plex user.
+func NewWithPlexToken(baseURL, plexToken string) *Client {
+	a := api.New(strings.TrimRight(baseURL, "/")+"/api/v1", nil)
+	jar, _ := cookiejar.New(nil)
+	a.HTTP.Jar = jar
+	return &Client{c: a, plexToken: plexToken}
+}
+
+func (c *Client) login(ctx context.Context) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.c.Do(ctx, http.MethodPost, "/auth/plex", nil, map[string]string{"authToken": c.plexToken}, nil)
+}
+
+// do sends a request; in session mode it logs in first and once more if the session has expired.
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, body, out any) error {
+	if c.plexToken == "" {
+		return c.c.Do(ctx, method, path, q, body, out)
+	}
+	if c.c.HTTP.Jar != nil && len(c.c.HTTP.Jar.Cookies(mustURL(c.c.Base))) == 0 {
+		if err := c.login(ctx); err != nil {
+			return fmt.Errorf("signing in to Overseerr with your Plex token: %w", err)
+		}
+	}
+	err := c.c.Do(ctx, method, path, q, body, out)
+	var ae *api.Error
+	if errors.As(err, &ae) && ae.Status == http.StatusUnauthorized {
+		if lerr := c.login(ctx); lerr != nil {
+			return fmt.Errorf("signing in to Overseerr with your Plex token: %w", lerr)
+		}
+		return c.c.Do(ctx, method, path, q, body, out)
+	}
+	return err
+}
+
+func mustURL(s string) *url.URL {
+	u, _ := url.Parse(s)
+	return u
 }
 
 // Overseerr media status codes.
@@ -85,7 +134,7 @@ func (c *Client) Search(ctx context.Context, query string) ([]Result, error) {
 	var out struct {
 		Results []Result `json:"results"`
 	}
-	if err := c.c.Do(ctx, http.MethodGet, "/search", url.Values{"query": {query}, "page": {"1"}}, nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/search", url.Values{"query": {query}, "page": {"1"}}, nil, &out); err != nil {
 		return nil, err
 	}
 	var res []Result
@@ -118,7 +167,7 @@ func (c *Client) Request(ctx context.Context, mediaType string, tmdbID int, seas
 		}
 	}
 	var out RequestInfo
-	if err := c.c.Do(ctx, http.MethodPost, "/request", nil, body, &out); err != nil {
+	if err := c.do(ctx, http.MethodPost, "/request", nil, body, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -156,7 +205,7 @@ func (c *Client) ListRequests(ctx context.Context, filter string, take int) ([]R
 		} `json:"results"`
 	}
 	q := url.Values{"take": {strconv.Itoa(take)}, "sort": {"added"}, "filter": {filter}}
-	if err := c.c.Do(ctx, http.MethodGet, "/request", q, nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/request", q, nil, &out); err != nil {
 		return nil, err
 	}
 	var res []RequestSummary
@@ -184,7 +233,7 @@ func (c *Client) ListRequests(ctx context.Context, filter string, take int) ([]R
 
 func (c *Client) title(ctx context.Context, mediaType string, id int) string {
 	var out Result
-	if err := c.c.Do(ctx, http.MethodGet, fmt.Sprintf("/%s/%d", mediaType, id), nil, nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, fmt.Sprintf("/%s/%d", mediaType, id), nil, nil, &out); err != nil {
 		return ""
 	}
 	t := out.DisplayTitle()

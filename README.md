@@ -26,7 +26,7 @@ Docker or Unraid (HTTP, token protected):
 ```sh
 docker run -d --name quartermaster -p 8080:8080 \
   -e QUARTERMASTER_AUTH_TOKEN=$(openssl rand -hex 24) \
-  -e OVERSEERR_URL=http://192.168.1.10:5055 -e OVERSEERR_API_KEY=... \
+  -e OVERSEERR_URL=http://192.168.1.10:5055 -e OVERSEERR_API_KEY=... \  # shared server: acts as admin
   -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... \
   ghcr.io/chrismuench/quartermaster-mcp:latest
 
@@ -38,7 +38,9 @@ Local binary (stdio):
 
 ```sh
 go install github.com/chrismuench/quartermaster-mcp/src/cmd/quartermaster@latest
-claude mcp add quartermaster -e OVERSEERR_URL=... -e OVERSEERR_API_KEY=... -- quartermaster
+# signs in to Overseerr with your Plex token, so requests are made as you
+claude mcp add quartermaster -e OVERSEERR_URL=http://192.168.1.10:5055 \
+  -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... -- quartermaster
 ```
 
 ## Documentation

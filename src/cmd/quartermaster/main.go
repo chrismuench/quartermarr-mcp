@@ -34,9 +34,17 @@ func main() {
 	s := mcp.NewServer(&mcp.Implementation{Name: "quartermaster", Version: version}, nil)
 
 	var enabled []string
-	if u, k := os.Getenv("OVERSEERR_URL"), os.Getenv("OVERSEERR_API_KEY"); u != "" && k != "" {
-		tools.RegisterOverseerr(s, overseerr.New(u, k))
-		enabled = append(enabled, "overseerr")
+	if u, k, pt := os.Getenv("OVERSEERR_URL"), os.Getenv("OVERSEERR_API_KEY"), os.Getenv("PLEX_TOKEN"); u != "" {
+		switch {
+		case k != "":
+			tools.RegisterOverseerr(s, overseerr.New(u, k))
+			enabled = append(enabled, "overseerr (api key)")
+		case pt != "":
+			tools.RegisterOverseerr(s, overseerr.NewWithPlexToken(u, pt))
+			enabled = append(enabled, "overseerr (plex sign-in)")
+		default:
+			log.Print("OVERSEERR_URL is set but there is neither OVERSEERR_API_KEY nor PLEX_TOKEN; Overseerr disabled")
+		}
 	}
 	if u, k := os.Getenv("SONARR_URL"), os.Getenv("SONARR_API_KEY"); u != "" && k != "" {
 		tools.RegisterArr(s, arr.New(arr.Sonarr, u, k))
