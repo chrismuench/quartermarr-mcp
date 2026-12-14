@@ -1,20 +1,20 @@
 # Unraid
 
-## Option A: Community Apps template (manual add)
+## Option A: use the template (easiest)
 
-1. In the Unraid web UI go to **Docker**, **Add Container**.
-2. In **Template**, paste this URL into the template field at the bottom of the dropdown (or copy `unraid/quartermarr.xml` from this repo to `/boot/config/plugins/dockerMan/templates-user/` and pick it from the Template list):
+1. Open the Unraid terminal (top-right `>_` icon) and run:
 
+   ```sh
+   wget -O /boot/config/plugins/dockerMan/templates-user/my-quartermarr.xml \
+     https://raw.githubusercontent.com/chrismuench/quartermarr-mcp/main/unraid/quartermarr.xml
    ```
-   https://raw.githubusercontent.com/chrismuench/quartermarr-mcp/main/unraid/quartermarr.xml
-   ```
+2. Go to **Docker**, **Add Container**, and choose **quartermarr** from the **Template** dropdown (under "User templates").
 3. Fill in:
-   - **Auth token**: required. Generate one with `openssl rand -hex 24`.
-   - **Overseerr URL / API key** and **Plex URL / token** (and Sonarr/Radarr under Show more settings).
+   - **Auth token**: required. Make one with `openssl rand -hex 24` in the terminal.
+   - **Overseerr/Seerr URL and API key**, **Plex URL and token**. Sonarr and Radarr are under Show more settings.
    - Use your Unraid server's LAN address in the URLs, for example `http://192.168.1.10:5055`. `localhost` inside a container means the container itself.
+   - If port 8080 is already used by another app, change the **host** side of the port (for example 8099). Leave the container side at 8080.
 4. **Apply**.
-
-The first image pull needs the package to be public: see [Releasing](releasing.md).
 
 ## Option B: no template
 
