@@ -1,4 +1,4 @@
-// Command quartermaster is an MCP server for Overseerr, Sonarr, Radarr and Plex.
+// Command quartermarr is an MCP server for Overseerr, Sonarr, Radarr and Plex.
 package main
 
 import (
@@ -13,17 +13,17 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/chrismuench/quartermaster-mcp/src/internal/arr"
-	"github.com/chrismuench/quartermaster-mcp/src/internal/overseerr"
-	"github.com/chrismuench/quartermaster-mcp/src/internal/plex"
-	"github.com/chrismuench/quartermaster-mcp/src/internal/tools"
+	"github.com/chrismuench/quartermarr-mcp/src/internal/arr"
+	"github.com/chrismuench/quartermarr-mcp/src/internal/overseerr"
+	"github.com/chrismuench/quartermarr-mcp/src/internal/plex"
+	"github.com/chrismuench/quartermarr-mcp/src/internal/tools"
 )
 
 var version = "dev"
 
 func main() {
 	log.SetFlags(0)
-	log.SetPrefix("quartermaster: ")
+	log.SetPrefix("quartermarr: ")
 	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "version") {
 		fmt.Println(version)
 		return
@@ -31,7 +31,7 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		os.Exit(healthcheck())
 	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "quartermaster", Version: version}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "quartermarr", Version: version}, nil)
 
 	var enabled []string
 	if u, k, pt := os.Getenv("OVERSEERR_URL"), os.Getenv("OVERSEERR_API_KEY"), os.Getenv("PLEX_TOKEN"); u != "" {
@@ -65,7 +65,7 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	if addr := os.Getenv("QUARTERMASTER_LISTEN"); addr != "" {
+	if addr := os.Getenv("QUARTERMARR_LISTEN"); addr != "" {
 		serveHTTP(ctx, s, addr)
 		return
 	}
@@ -77,9 +77,9 @@ func main() {
 // serveHTTP exposes the server over streamable HTTP at /mcp, guarded by a bearer token.
 // It refuses to start without a token because the server holds admin credentials.
 func serveHTTP(ctx context.Context, s *mcp.Server, addr string) {
-	token := os.Getenv("QUARTERMASTER_AUTH_TOKEN")
+	token := os.Getenv("QUARTERMARR_AUTH_TOKEN")
 	if len(token) < 16 {
-		log.Fatal("QUARTERMASTER_AUTH_TOKEN (at least 16 characters) is required when QUARTERMASTER_LISTEN is set")
+		log.Fatal("QUARTERMARR_AUTH_TOKEN (at least 16 characters) is required when QUARTERMARR_LISTEN is set")
 	}
 	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s }, nil)
 	mux := http.NewServeMux()
@@ -114,7 +114,7 @@ func requireToken(token string, next http.Handler) http.Handler {
 
 // healthcheck is used by the container HEALTHCHECK (the image has no curl).
 func healthcheck() int {
-	addr := os.Getenv("QUARTERMASTER_LISTEN")
+	addr := os.Getenv("QUARTERMARR_LISTEN")
 	if addr == "" {
 		return 0
 	}

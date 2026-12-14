@@ -1,4 +1,4 @@
-# Quartermaster docs
+# Quartermarr docs
 
 - [Getting started](getting-started.md): install and connect your AI client
 - [Configuration](configuration.md): every environment variable

@@ -1,5 +1,5 @@
 name: release
-# Push a tag like v0.1.0 to publish ghcr.io/chrismuench/quartermaster-mcp (amd64 + arm64).
+# Push a tag like v0.1.0 to publish ghcr.io/chrismuench/quartermarr-mcp (amd64 + arm64).
 on:
   push:
     tags: ["v*"]

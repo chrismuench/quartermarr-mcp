@@ -1,4 +1,4 @@
-# Quartermaster
+# Quartermarr
 
 An [MCP](https://modelcontextprotocol.io) server that lets an AI assistant run your media stack.
 
@@ -6,7 +6,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets an AI assistant run y
 > "Put all the Alien movies in a Plex collection called Xenomorph."
 > "Is anything stuck in the Radarr queue?"
 
-One small Go binary or container. Each service is optional: Quartermaster only offers tools for the ones you configure.
+One small Go binary or container. Each service is optional: Quartermarr only offers tools for the ones you configure.
 
 ## What it can do
 
@@ -24,23 +24,23 @@ One small Go binary or container. Each service is optional: Quartermaster only o
 Docker or Unraid (HTTP, token protected):
 
 ```sh
-docker run -d --name quartermaster -p 8080:8080 \
-  -e QUARTERMASTER_AUTH_TOKEN=$(openssl rand -hex 24) \
+docker run -d --name quartermarr -p 8080:8080 \
+  -e QUARTERMARR_AUTH_TOKEN=$(openssl rand -hex 24) \
   -e OVERSEERR_URL=http://192.168.1.10:5055 -e OVERSEERR_API_KEY=... \  # shared server: acts as admin
   -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... \
-  ghcr.io/chrismuench/quartermaster-mcp:latest
+  ghcr.io/chrismuench/quartermarr-mcp:latest
 
-claude mcp add --transport http quartermaster http://192.168.1.10:8080/mcp \
+claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
   --header "Authorization: Bearer <your token>"
 ```
 
 Local binary (stdio):
 
 ```sh
-go install github.com/chrismuench/quartermaster-mcp/src/cmd/quartermaster@latest
+go install github.com/chrismuench/quartermarr-mcp/src/cmd/quartermarr@latest
 # signs in to Overseerr with your Plex token, so requests are made as you
-claude mcp add quartermaster -e OVERSEERR_URL=http://192.168.1.10:5055 \
-  -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... -- quartermaster
+claude mcp add quartermarr -e OVERSEERR_URL=http://192.168.1.10:5055 \
+  -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... -- quartermarr
 ```
 
 ## Documentation
@@ -55,12 +55,12 @@ claude mcp add quartermaster -e OVERSEERR_URL=http://192.168.1.10:5055 \
 
 ## Safety in one paragraph
 
-Your Overseerr key and Plex token are powerful. Keep Quartermaster on your LAN or VPN, never on the open internet. HTTP mode will not start without a bearer token. The only destructive tool removes titles from a Plex collection, never from your library. See [Security](docs/security.md).
+Your Overseerr key and Plex token are powerful. Keep Quartermarr on your LAN or VPN, never on the open internet. HTTP mode will not start without a bearer token. The only destructive tool removes titles from a Plex collection, never from your library. See [Security](docs/security.md).
 
 ## Development
 
 ```
-src/cmd/quartermaster   entry point (stdio and HTTP)
+src/cmd/quartermarr   entry point (stdio and HTTP)
 src/internal/           api client, overseerr, plex, arr, tools
 ```
 

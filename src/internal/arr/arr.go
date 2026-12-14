@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/chrismuench/quartermaster-mcp/src/internal/api"
+	"github.com/chrismuench/quartermarr-mcp/src/internal/api"
 )
 
 type Kind string

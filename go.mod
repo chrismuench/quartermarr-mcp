@@ -1,4 +1,4 @@
-module github.com/chrismuench/quartermaster-mcp
+module github.com/chrismuench/quartermarr-mcp
 
 go 1.25.0
 

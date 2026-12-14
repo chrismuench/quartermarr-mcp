@@ -2,7 +2,7 @@
 
 **"no services configured"**: set both the URL and key for at least one service.
 
-**"QUARTERMASTER_AUTH_TOKEN ... is required"**: HTTP mode needs a token of 16+ characters. For stdio in Docker, clear the listen address: `docker run -i --rm -e QUARTERMASTER_LISTEN= ...`.
+**"QUARTERMARR_AUTH_TOKEN ... is required"**: HTTP mode needs a token of 16+ characters. For stdio in Docker, clear the listen address: `docker run -i --rm -e QUARTERMARR_LISTEN= ...`.
 
 **HTTP 401 from the client**: the `Authorization: Bearer <token>` header is missing or wrong.
 

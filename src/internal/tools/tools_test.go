@@ -10,8 +10,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/chrismuench/quartermaster-mcp/src/internal/overseerr"
-	"github.com/chrismuench/quartermaster-mcp/src/internal/plex"
+	"github.com/chrismuench/quartermarr-mcp/src/internal/overseerr"
+	"github.com/chrismuench/quartermarr-mcp/src/internal/plex"
 )
 
 type fakeSeerr struct {

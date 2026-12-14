@@ -5,7 +5,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/chrismuench/quartermaster-mcp/src/internal/arr"
+	"github.com/chrismuench/quartermarr-mcp/src/internal/arr"
 )
 
 type ListIn struct {
