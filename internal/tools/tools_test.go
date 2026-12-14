@@ -1,0 +1,139 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/chrismuench/quartermaster-mcp/internal/overseerr"
+	"github.com/chrismuench/quartermaster-mcp/internal/plex"
+)
+
+type fakeSeerr struct {
+	results  []overseerr.Result
+	requests []string
+}
+
+func (f *fakeSeerr) Search(context.Context, string) ([]overseerr.Result, error) {
+	return f.results, nil
+}
+func (f *fakeSeerr) Request(_ context.Context, mt string, id int, _ []int, _ bool) (*overseerr.RequestInfo, error) {
+	f.requests = append(f.requests, mt)
+	return &overseerr.RequestInfo{ID: 7, Status: 1}, nil
+}
+func (f *fakeSeerr) ListRequests(context.Context, string, int) ([]overseerr.RequestSummary, error) {
+	return nil, nil
+}
+
+func movie(id int, title, date string, status int) overseerr.Result {
+	r := overseerr.Result{ID: id, MediaType: "movie", Title: title, ReleaseDate: date}
+	if status > 0 {
+		r.MediaInfo = &struct {
+			Status int `json:"status"`
+		}{status}
+	}
+	return r
+}
+
+func TestRequestByTitle(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name    string
+		results []overseerr.Result
+		in      RequestTitleIn
+		outcome string
+		reqs    int
+	}{
+		{"single exact", []overseerr.Result{movie(1, "Heat", "1995-12-15", 0), movie(2, "Heat Wave", "2000-01-01", 0)}, RequestTitleIn{Title: "heat"}, "requested", 1},
+		{"remakes need choice", []overseerr.Result{movie(1, "Dune", "1984-12-14", 0), movie(2, "Dune", "2021-09-15", 0)}, RequestTitleIn{Title: "Dune"}, "needs_choice", 0},
+		{"year disambiguates", []overseerr.Result{movie(1, "Dune", "1984-12-14", 0), movie(2, "Dune", "2021-09-15", 0)}, RequestTitleIn{Title: "Dune", Year: 2021}, "requested", 1},
+		{"already available", []overseerr.Result{movie(1, "Heat", "1995-12-15", overseerr.StatusAvailable)}, RequestTitleIn{Title: "Heat"}, "already_available", 0},
+		{"already requested", []overseerr.Result{movie(1, "Heat", "1995-12-15", overseerr.StatusPending)}, RequestTitleIn{Title: "Heat"}, "already_requested", 0},
+		{"no exact, many", []overseerr.Result{movie(1, "Heat Wave", "", 0), movie(2, "Heat Lightning", "", 0)}, RequestTitleIn{Title: "Heat"}, "needs_choice", 0},
+		{"lone fuzzy result", []overseerr.Result{movie(1, "The Matrix", "1999-03-31", 0)}, RequestTitleIn{Title: "Matrix"}, "requested", 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fakeSeerr{results: c.results}
+			out, err := RequestByTitle(ctx, f, c.in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Outcome != c.outcome || len(f.requests) != c.reqs {
+				t.Fatalf("outcome=%s reqs=%d, want %s/%d (%s)", out.Outcome, len(f.requests), c.outcome, c.reqs, out.Message)
+			}
+		})
+	}
+}
+
+// fakePlex serves just enough of the Plex API to exercise the collection flow.
+func fakePlex(t *testing.T, log *[]string) *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Plex-Token") != "tok" {
+			http.Error(w, "unauthorized", 401)
+			return
+		}
+		*log = append(*log, r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery)
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/library/sections":
+			w.Write([]byte(`{"MediaContainer":{"Directory":[{"key":"1","title":"Movies","type":"movie"}]}}`))
+		case r.URL.Path == "/library/sections/1/all":
+			if r.URL.Query().Get("title") == "Heat" {
+				w.Write([]byte(`{"MediaContainer":{"Metadata":[{"ratingKey":"10","title":"Heat","year":1995,"type":"movie"},{"ratingKey":"11","title":"Heat Wave","type":"movie"}]}}`))
+			} else {
+				w.Write([]byte(`{"MediaContainer":{}}`))
+			}
+		case r.URL.Path == "/library/sections/1/collections":
+			w.Write([]byte(`{"MediaContainer":{}}`))
+		case r.URL.Path == "/identity":
+			w.Write([]byte(`{"MediaContainer":{"machineIdentifier":"abc123"}}`))
+		default:
+			w.Write([]byte(`{}`))
+		}
+	}))
+}
+
+func TestPlexAddCreatesCollection(t *testing.T) {
+	var log []string
+	srv := fakePlex(t, &log)
+	defer srv.Close()
+
+	s := mcp.NewServer(&mcp.Implementation{Name: "t"}, nil)
+	RegisterPlex(s, plex.New(srv.URL, "tok"))
+	ct, st := mcp.NewInMemoryTransports()
+	ctx := context.Background()
+	if _, err := s.Connect(ctx, st, nil); err != nil {
+		t.Fatal(err)
+	}
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "c"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "plex_add_to_collection", Arguments: map[string]any{
+		"library": "movies", "collection": "Crime", "titles": []string{"Heat", "Nope"},
+	}})
+	if err != nil || res.IsError {
+		t.Fatalf("call failed: %v %+v", err, res)
+	}
+	b, _ := json.Marshal(res.StructuredContent)
+	if !strings.Contains(string(b), `"not_found":["Nope"]`) || !strings.Contains(string(b), "Created collection") {
+		t.Fatalf("unexpected output: %s", b)
+	}
+	var created string
+	for _, l := range log {
+		if strings.HasPrefix(l, "POST /library/collections?") {
+			created = l
+		}
+	}
+	for _, want := range []string{"title=Crime", "sectionId=1", "type=1", "metadata%2F10"} {
+		if !strings.Contains(created, want) {
+			t.Fatalf("create call missing %q: %s", want, created)
+		}
+	}
+}
