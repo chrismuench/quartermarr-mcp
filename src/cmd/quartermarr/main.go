@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 
 	"github.com/chrismuench/quartermarr-mcp/src/internal/arr"
 	"github.com/chrismuench/quartermarr-mcp/src/internal/overseerr"
+	"github.com/chrismuench/quartermarr-mcp/src/internal/plans"
 	"github.com/chrismuench/quartermarr-mcp/src/internal/plex"
 	"github.com/chrismuench/quartermarr-mcp/src/internal/tools"
 )
@@ -38,16 +40,26 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "check" {
 		os.Exit(check())
 	}
+	ctx0, stop0 := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop0()
 	s := mcp.NewServer(&mcp.Implementation{Name: "quartermarr", Version: version}, nil)
 
 	var enabled []string
+	var col *tools.Collector
+	if u, t := os.Getenv("PLEX_URL"), os.Getenv("PLEX_TOKEN"); u != "" && t != "" {
+		st, err := plans.Open(stateDir())
+		if err != nil {
+			log.Fatalf("opening collection plans in %s: %v", stateDir(), err)
+		}
+		col = &tools.Collector{P: plex.New(u, t), St: st}
+	}
 	if u, k, pt := os.Getenv("OVERSEERR_URL"), os.Getenv("OVERSEERR_API_KEY"), os.Getenv("PLEX_TOKEN"); u != "" {
 		switch {
 		case k != "":
-			tools.RegisterOverseerr(s, overseerr.New(u, k))
+			tools.RegisterOverseerr(s, overseerr.New(u, k), col)
 			enabled = append(enabled, "overseerr (api key)")
 		case pt != "":
-			tools.RegisterOverseerr(s, overseerr.NewWithPlexToken(u, pt))
+			tools.RegisterOverseerr(s, overseerr.NewWithPlexToken(u, pt), col)
 			enabled = append(enabled, "overseerr (plex sign-in)")
 		default:
 			log.Print("OVERSEERR_URL is set but there is neither OVERSEERR_API_KEY nor PLEX_TOKEN; Overseerr disabled")
@@ -62,7 +74,9 @@ func main() {
 		enabled = append(enabled, "radarr")
 	}
 	if u, t := os.Getenv("PLEX_URL"), os.Getenv("PLEX_TOKEN"); u != "" && t != "" {
-		tools.RegisterPlex(s, plex.New(u, t))
+		tools.RegisterPlex(s, col.P)
+		tools.RegisterCollector(s, col)
+		go syncLoop(ctx0, col)
 		enabled = append(enabled, "plex")
 	}
 	if len(enabled) == 0 {
@@ -70,8 +84,7 @@ func main() {
 	}
 	log.Printf("%s starting with: %v", version, enabled)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
+	ctx := ctx0
 	if addr := os.Getenv("QUARTERMARR_LISTEN"); addr != "" {
 		serveHTTP(ctx, s, addr)
 		return
@@ -135,12 +148,47 @@ func healthcheck() int {
 	return 0
 }
 
-func dataDir() string {
+// stateDir is where plans (and the generated token) live: QUARTERMARR_DATA, else /data in the
+// container, else the user's config folder.
+func stateDir() string {
 	if d := os.Getenv("QUARTERMARR_DATA"); d != "" {
 		return d
 	}
-	return "/data"
+	if st, err := os.Stat("/data"); err == nil && st.IsDir() {
+		return "/data"
+	}
+	if d, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(d, "quartermarr")
+	}
+	return "."
 }
+
+// syncLoop adds queued titles to Plex collections as downloads finish.
+func syncLoop(ctx context.Context, c *tools.Collector) {
+	every := 15 * time.Minute
+	if m, err := strconv.Atoi(os.Getenv("QUARTERMARR_SYNC_MINUTES")); err == nil && m > 0 {
+		every = time.Duration(m) * time.Minute
+	}
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		for _, st := range c.Sync(ctx, "", "") {
+			if len(st.AddedNow) > 0 {
+				log.Printf("added %d title(s) to Plex collection %q", len(st.AddedNow), st.Collection)
+			}
+			if st.Error != "" {
+				log.Printf("collection %q sync: %s", st.Collection, st.Error)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func dataDir() string { return stateDir() }
 
 // resolveToken returns the bearer token for HTTP mode. An explicit token wins (16+ characters).
 // Otherwise one is generated and saved in dir/token so it survives restarts; if the folder is not

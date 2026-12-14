@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/chrismuench/quartermarr-mcp/src/internal/api"
@@ -31,6 +32,20 @@ type Item struct {
 	Title     string `json:"title"`
 	Year      int    `json:"year,omitempty"`
 	Type      string `json:"type"`
+	Guid      []struct {
+		ID string `json:"id"`
+	} `json:"Guid,omitempty"`
+}
+
+// TMDBID returns the item's TMDB id (from a tmdb:// guid), or 0 if Plex has none.
+func (i Item) TMDBID() int {
+	for _, g := range i.Guid {
+		if rest, ok := strings.CutPrefix(g.ID, "tmdb://"); ok {
+			n, _ := strconv.Atoi(rest)
+			return n
+		}
+	}
+	return 0
 }
 
 type container struct {
@@ -79,6 +94,16 @@ func typeNum(libType string) string {
 func (c *Client) Search(ctx context.Context, lib *Library, title string) ([]Item, error) {
 	var out container
 	q := url.Values{"title": {title}, "type": {typeNum(lib.Type)}}
+	if err := c.c.Do(ctx, http.MethodGet, "/library/sections/"+lib.Key+"/all", q, nil, &out); err != nil {
+		return nil, err
+	}
+	return out.MediaContainer.Metadata, nil
+}
+
+// AllWithGuids lists every item in a library including its external ids (TMDB etc).
+func (c *Client) AllWithGuids(ctx context.Context, lib *Library) ([]Item, error) {
+	var out container
+	q := url.Values{"includeGuids": {"1"}, "type": {typeNum(lib.Type)}}
 	if err := c.c.Do(ctx, http.MethodGet, "/library/sections/"+lib.Key+"/all", q, nil, &out); err != nil {
 		return nil, err
 	}

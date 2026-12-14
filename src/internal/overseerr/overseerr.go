@@ -92,13 +92,15 @@ func StatusName(s int) string {
 }
 
 type Result struct {
-	ID           int    `json:"id"`
-	MediaType    string `json:"mediaType"`
-	Title        string `json:"title,omitempty"`
-	Name         string `json:"name,omitempty"`
-	ReleaseDate  string `json:"releaseDate,omitempty"`
-	FirstAirDate string `json:"firstAirDate,omitempty"`
-	Overview     string `json:"overview,omitempty"`
+	ID           int     `json:"id"`
+	MediaType    string  `json:"mediaType"`
+	Title        string  `json:"title,omitempty"`
+	Name         string  `json:"name,omitempty"`
+	ReleaseDate  string  `json:"releaseDate,omitempty"`
+	FirstAirDate string  `json:"firstAirDate,omitempty"`
+	Overview     string  `json:"overview,omitempty"`
+	VoteAverage  float64 `json:"voteAverage,omitempty"`
+	VoteCount    int     `json:"voteCount,omitempty"`
 	MediaInfo    *struct {
 		Status int `json:"status"`
 	} `json:"mediaInfo,omitempty"`
@@ -241,6 +243,117 @@ func (c *Client) title(ctx context.Context, mediaType string, id int) string {
 		t += " (" + y + ")"
 	}
 	return t
+}
+
+// DiscoverParams filters a TMDB-backed discover query.
+type DiscoverParams struct {
+	MediaType string // movie (default) or tv
+	Keyword   string // e.g. "christmas"
+	Genre     string // e.g. "Comedy"
+	MinRating float64
+	MinVotes  int
+	YearFrom  int
+	YearTo    int
+	Sort      string // "rating" (default) or "popularity"
+	Page      int
+}
+
+func (c *Client) keywordID(ctx context.Context, name string) (int, error) {
+	var out struct {
+		Results []struct {
+			ID   int    `json:"id"`
+			Name string `json:"name"`
+		} `json:"results"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/search/keyword", url.Values{"query": {name}}, nil, &out); err != nil {
+		return 0, err
+	}
+	for _, r := range out.Results {
+		if strings.EqualFold(r.Name, name) {
+			return r.ID, nil
+		}
+	}
+	if len(out.Results) > 0 {
+		return out.Results[0].ID, nil
+	}
+	return 0, fmt.Errorf("no TMDB keyword matches %q", name)
+}
+
+func (c *Client) genreID(ctx context.Context, mediaType, name string) (int, error) {
+	var out []struct {
+		ID   int    `json:"id"`
+		Name string `json:"name"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/genres/"+mediaType, nil, nil, &out); err != nil {
+		return 0, err
+	}
+	var names []string
+	for _, g := range out {
+		if strings.EqualFold(g.Name, name) {
+			return g.ID, nil
+		}
+		names = append(names, g.Name)
+	}
+	return 0, fmt.Errorf("unknown genre %q (options: %s)", name, strings.Join(names, ", "))
+}
+
+// Discover finds titles by keyword, genre, rating and year using Overseerr's TMDB discover.
+func (c *Client) Discover(ctx context.Context, p DiscoverParams) ([]Result, error) {
+	if p.MediaType == "" {
+		p.MediaType = "movie"
+	}
+	if p.MediaType != "movie" && p.MediaType != "tv" {
+		return nil, fmt.Errorf("media_type must be movie or tv")
+	}
+	q := url.Values{"page": {"1"}}
+	if p.Page > 1 {
+		q.Set("page", strconv.Itoa(p.Page))
+	}
+	if p.Keyword != "" {
+		id, err := c.keywordID(ctx, p.Keyword)
+		if err != nil {
+			return nil, err
+		}
+		q.Set("keywords", strconv.Itoa(id))
+	}
+	if p.Genre != "" {
+		id, err := c.genreID(ctx, p.MediaType, p.Genre)
+		if err != nil {
+			return nil, err
+		}
+		q.Set("genre", strconv.Itoa(id))
+	}
+	if p.MinRating > 0 {
+		q.Set("voteAverageGte", strconv.FormatFloat(p.MinRating, 'f', 1, 64))
+	}
+	if p.MinVotes > 0 {
+		q.Set("voteCountGte", strconv.Itoa(p.MinVotes))
+	}
+	from, to := "primaryReleaseDate", "primaryReleaseDate"
+	if p.MediaType == "tv" {
+		from, to = "firstAirDate", "firstAirDate"
+	}
+	if p.YearFrom > 0 {
+		q.Set(from+"Gte", fmt.Sprintf("%d-01-01", p.YearFrom))
+	}
+	if p.YearTo > 0 {
+		q.Set(to+"Lte", fmt.Sprintf("%d-12-31", p.YearTo))
+	}
+	if p.Sort == "popularity" {
+		q.Set("sortBy", "popularity.desc")
+	} else {
+		q.Set("sortBy", "vote_average.desc")
+	}
+	var out struct {
+		Results []Result `json:"results"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/discover/"+map[string]string{"movie": "movies", "tv": "tv"}[p.MediaType], q, nil, &out); err != nil {
+		return nil, err
+	}
+	for i := range out.Results {
+		out.Results[i].MediaType = p.MediaType
+	}
+	return out.Results, nil
 }
 
 // Me returns the display name of the Overseerr user the client is acting as.

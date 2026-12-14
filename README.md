@@ -13,6 +13,7 @@ One small Go binary or container. Each service is optional: Quartermarr only off
 | Service | Tools |
 |---|---|
 | **Overseerr** | `overseerr_request_title` (search and request in one step), `overseerr_search`, `overseerr_request_by_id`, `overseerr_list_requests` |
+| **Collections** | `overseerr_discover`, `overseerr_request_many` (with `collection`), `plex_plan_collection`, `plex_sync_collections`, `plex_collection_plans`: request a list and the Plex collection fills in as downloads finish |
 | **Plex** | `plex_libraries`, `plex_search`, `plex_collections`, `plex_add_to_collection` (creates the collection if needed), `plex_remove_from_collection` |
 | **Sonarr** | `sonarr_list`, `sonarr_queue`, `sonarr_search` |
 | **Radarr** | `radarr_list`, `radarr_queue`, `radarr_search` |

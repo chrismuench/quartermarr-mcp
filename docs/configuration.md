@@ -12,7 +12,8 @@ All configuration is by environment variable. A service is enabled only when **b
 | `RADARR_URL` / `RADARR_API_KEY` | optional | Radarr, Settings, General |
 | `QUARTERMARR_LISTEN` | optional | Address like `:8080`. Set it to serve MCP over HTTP at `/mcp`. Unset means stdio. The container image sets `:8080`. |
 | `QUARTERMARR_AUTH_TOKEN` | optional | Bearer token for HTTP mode, at least 16 characters. If unset, one is generated on first start, saved in `QUARTERMARR_DATA/token`, and printed once in the logs. |
-| `QUARTERMARR_DATA` | optional | Folder for the saved token. Default `/data` (a volume in the container). |
+| `QUARTERMARR_SYNC_MINUTES` | optional | How often a server checks Plex for finished downloads to add to queued collections. Default 15. |
+| `QUARTERMARR_DATA` | optional | Folder for the saved token. Also holds `plans.json` (queued collections). Default `/data` in the container, otherwise your user config folder. |
 
 ## How Overseerr login works
 
