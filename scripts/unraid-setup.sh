@@ -29,6 +29,12 @@ echo "   $APPDATA (owned by nobody:users, so the auth token survives restarts)"
 
 echo
 echo "== 2/4 Addresses (press Enter to accept the suggestion, or type - to skip a service)"
+read -r -p "   Port for Quartermarr on this server (change it if 8080 is taken) [8080]: " port
+port=${port:-8080}
+if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+  echo "   $port is not a port number."
+  exit 1
+fi
 read -r -p "   Overseerr or Seerr URL [http://$lan_ip:5055]: " overseerr_url
 overseerr_url=${overseerr_url:-http://$lan_ip:5055}
 read -r -p "   Plex URL [http://$lan_ip:32400]: " plex_url
@@ -93,6 +99,8 @@ fill() {
   printf '%s' "$out" >"$tmp.new"
   mv "$tmp.new" "$tmp"
 }
+fill 8080 "$port"
+fill QUARTERMARR_URL "http://$lan_ip:$port"
 fill OVERSEERR_URL "$overseerr_url"
 fill PLEX_URL "$plex_url"
 fill PLEX_TOKEN "$plex_token"
@@ -111,14 +119,19 @@ Done. Now in the Unraid web page:
   1. Docker tab, Add Container, Template: pick "quartermarr" (under User templates).
   2. Check the addresses. Fill in the Overseerr API key only if you want requests made as the admin.
   3. Apply.
-  4. Click the quartermarr icon, then Logs, and copy the AUTH TOKEN line. It is also in
-     $APPDATA/token (run: cat $APPDATA/token).
+  4. Click the quartermarr icon, then Logs. Copy the AUTH TOKEN line (also in
+     $APPDATA/token: run cat $APPDATA/token). The logs also show ready-to-paste
+     settings for Claude Code and Claude Desktop.
 
-Then connect your AI app to  http://$lan_ip:8080/mcp  with the header
-Authorization: Bearer <that token>. For Claude Code:
+Your AI app connects to  http://$lan_ip:$port/mcp  with the header
+Authorization: Bearer <that token>.
 
-  claude mcp add --transport http quartermarr http://$lan_ip:8080/mcp \\
-    --header "Authorization: Bearer <token>"
+  Claude Code:
+    claude mcp add --transport http quartermarr http://$lan_ip:$port/mcp \\
+      --header "Authorization: Bearer <token>"
+
+  Claude Desktop: use Settings, Developer, Edit Config with mcp-remote (see the guide).
+  Not Settings, Connectors: that screen only takes https and cannot reach your home network.
 
 Full guide: https://github.com/chrismuench/quartermarr-mcp/blob/main/docs/unraid.md
 EOF

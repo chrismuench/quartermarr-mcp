@@ -47,10 +47,11 @@ Once Quartermarr is listed in Community Applications, search for it in the **App
    - **Overseerr API key**: optional, see above.
    - Sonarr, Radarr, your own auth token and the collection sync interval are under **Show more settings**.
    - **MCP port**: if 8080 is already used by another app, change the **host** port (for example to 8099) and leave the container port at 8080.
+   - **Address for your AI app**: `http://<unraid-ip>:<MCP port>`, for example `http://192.168.1.10:8099`. The container cannot see which host port you picked, so this is how the logs know your real address. It is only used to print ready-to-paste settings.
 
 4. Click **Apply**.
 
-5. Check it. In the Docker tab, click the quartermarr icon, then **WebUI**. The page should say `ok`. Then click **Logs**. You should see `starting with: [overseerr plex]` (or whichever services you set) and, on the first start only, a line starting `AUTH TOKEN`. Copy the token. It is also saved in `/mnt/user/appdata/quartermarr/token` (`cat` it from the Unraid terminal).
+5. Check it. In the Docker tab, click the quartermarr icon, then **WebUI**. The page should say `ok`. Then click **Logs**. You should see `starting with: [overseerr plex]` (or whichever services you set) and, on the first start only, a line starting `AUTH TOKEN`. Copy the token. It is also saved in `/mnt/user/appdata/quartermarr/token` (`cat` it from the Unraid terminal). Below it, the logs show ready-to-paste settings for Claude Code and Claude Desktop with your address filled in.
 
 6. Optional: check that it can sign in to each service. In the Unraid terminal:
 
@@ -83,7 +84,9 @@ claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
 
 ### Claude Desktop (local config)
 
-Claude Desktop's config file only starts local programs, so use [mcp-remote](https://github.com/geelen/mcp-remote) (needs Node.js) as a bridge. In `claude_desktop_config.json`:
+Do **not** use **Settings, Connectors** (or **Add custom connector**). That screen only accepts `https://` addresses, because connectors are reached from Anthropic's servers, and those cannot see your home network. Use the config file instead: **Settings, Developer, Edit Config**.
+
+The config file only starts local programs, so use [mcp-remote](https://github.com/geelen/mcp-remote) (needs Node.js) as a bridge. In `claude_desktop_config.json`:
 
 ```json
 {

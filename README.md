@@ -146,7 +146,7 @@ Use `http://<server-ip>:8080/mcp` with the header `Authorization: Bearer <token>
 | App | How |
 |---|---|
 | **Claude Code** | `claude mcp add --transport http quartermarr http://<server-ip>:8080/mcp --header "Authorization: Bearer <token>"` |
-| **Claude Desktop** | Through [mcp-remote](https://github.com/geelen/mcp-remote): [config example](docs/unraid.md#claude-desktop-local-config) |
+| **Claude Desktop** | Settings, Developer, Edit Config, through [mcp-remote](https://github.com/geelen/mcp-remote): [config example](docs/unraid.md#claude-desktop-local-config). Not Settings, Connectors: that only takes https and cannot reach your home network. |
 | **Open WebUI** | Admin Panel, Settings, External Tools: add an MCP server (Streamable HTTP) with the URL and token |
 | **LibreChat** | `type: streamable-http` in `librechat.yaml`: [example](docs/unraid.md#open-webui-and-librechat) |
 | **claude.ai, Claude phone apps** | Optional. These need a public HTTPS address: [how to do it safely](docs/unraid.md#optional-claudeai-in-a-browser-and-the-claude-phone-apps) |
@@ -160,6 +160,7 @@ Use `http://<server-ip>:8080/mcp` with the header `Authorization: Bearer <token>
 | `PLEX_URL`, `PLEX_TOKEN` | Plex address and token |
 | `SONARR_URL`, `SONARR_API_KEY` | Optional |
 | `RADARR_URL`, `RADARR_API_KEY` | Optional |
+| `QUARTERMARR_URL` | Optional. Your address, e.g. `http://192.168.1.10:8080`, so the logs print ready-to-paste client settings. |
 | `QUARTERMARR_AUTH_TOKEN` | Optional. Your own token (16+ characters) instead of a generated one. |
 
 All variables: [Configuration](docs/configuration.md).

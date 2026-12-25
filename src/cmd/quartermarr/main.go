@@ -123,9 +123,38 @@ func serveHTTP(ctx context.Context, s *mcp.Server, addr string) {
 		srv.Shutdown(shutdown)
 	}()
 	log.Printf("listening on %s (endpoint /mcp, bearer token required)", addr)
+	for _, line := range connectHelp(os.Getenv("QUARTERMARR_URL"), addr) {
+		log.Print(line)
+	}
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+}
+
+// connectHelp returns log lines telling the user how to connect. The container cannot see the
+// host port Docker maps to it, so without QUARTERMARR_URL it can only describe the address.
+func connectHelp(publicURL, addr string) []string {
+	base := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSpace(publicURL), "/"), "/mcp")
+	if base == "" {
+		return []string{
+			fmt.Sprintf("connect your AI app to http://<server-ip>:<port>/mcp, where <port> is the host port mapped to %s (on Unraid, the MCP port setting).", addr),
+			"set QUARTERMARR_URL (e.g. http://192.168.1.10:8080) to get ready-to-paste settings here.",
+		}
+	}
+	url := base + "/mcp"
+	lines := []string{
+		"connect your AI app to " + url + " with the header \"Authorization: Bearer <token>\" (token: the AUTH TOKEN line on first start, or the token file in the data folder).",
+		"  Claude Code:",
+		"    claude mcp add --transport http quartermarr " + url + " --header \"Authorization: Bearer <token>\"",
+	}
+	if strings.HasPrefix(base, "http://") {
+		lines = append(lines,
+			"  Claude Desktop (Settings, Developer, Edit Config; needs Node.js), add inside \"mcpServers\":",
+			`    "quartermarr": {"command": "npx", "args": ["mcp-remote", "`+url+`", "--header", "Authorization:${AUTH_HEADER}", "--allow-http"], "env": {"AUTH_HEADER": "Bearer <token>"}}`,
+			"  Claude's Connectors screen (claude.ai, phone apps) only takes https and cannot reach a home address; see the Unraid guide.",
+		)
+	}
+	return lines
 }
 
 // httpHandler serves /mcp (bearer token required) and /healthz.
