@@ -1,79 +1,201 @@
-# Quartermarr
+<p align="center">
+  <img src="https://raw.githubusercontent.com/chrismuench/unraid-templates/main/icons/quartermarr.png" width="96" alt="Quartermarr">
+</p>
 
-An [MCP](https://modelcontextprotocol.io) server that lets an AI assistant run your media stack.
+<h1 align="center">Quartermarr</h1>
+
+<p align="center">
+  <a href="https://github.com/chrismuench/quartermarr-mcp/releases"><img src="https://img.shields.io/github/v/release/chrismuench/quartermarr-mcp?label=version" alt="Version"></a>
+  <a href="https://github.com/chrismuench/quartermarr-mcp/actions/workflows/ci.yml"><img src="https://github.com/chrismuench/quartermarr-mcp/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/chrismuench/quartermarr-mcp/pkgs/container/quartermarr-mcp"><img src="https://img.shields.io/badge/docker-ghcr.io-2496ED?logo=docker&logoColor=white" alt="Docker"></a>
+  <a href="docs/unraid.md"><img src="https://img.shields.io/badge/Unraid-template-F15A2C?logo=unraid&logoColor=white" alt="Unraid"></a>
+  <img src="https://img.shields.io/github/go-mod/go-version/chrismuench/quartermarr-mcp" alt="Go">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/chrismuench/quartermarr-mcp" alt="License: MIT"></a>
+</p>
+
+> **An [MCP](https://modelcontextprotocol.io) server that lets your AI assistant run your media stack: request movies and shows in Overseerr or Seerr, build Plex collections, and check Sonarr and Radarr.**
+
+## 💬 Just ask
 
 > "Add Severance to Overseerr."
-> "Put all the Alien movies in a Plex collection called Xenomorph."
+> "Find highly rated Christmas comedies, request them, and put them in a Plex collection called Christmas Favorites."
+> "What's waiting for approval? Approve the Dune request."
 > "Is anything stuck in the Radarr queue?"
 
-One small Go binary or container. Each service is optional: Quartermarr only offers tools for the ones you configure.
+## 🎯 Key features
 
-## What it can do
+- **🎬 One-step requests.** Say a title and it is requested. If the name is ambiguous (two *Dune*s), nothing is requested and you get the choices.
+- **📚 Collections that fill themselves.** Request a list and the Plex collection is created now and filled in as each title finishes downloading.
+- **✅ Approve or decline** pending requests from chat.
+- **👤 Requests made as you.** It signs in to Overseerr with your Plex account, so your quota and approval rules apply. An admin API key is optional.
+- **👀 Preview first.** Requests and collection changes take `dry_run`, so the assistant can show you what would happen.
+- **🧩 Only what you use.** Each service is optional, and tools appear only for the ones you set up.
+- **🏠 Stays on your home network.** No port forwarding, no Cloudflare, no public address needed.
 
-| Service | Tools |
+## 🔒 Security
+
+- **🔑 Always password-protected over the network.** A token is generated on first start and saved in the data folder. It goes in a header, never in the URL.
+- **🛡️ Spec-level protection.** Cross-site browser requests are refused (the MCP spec's Origin check), and HTTP mode is stateless, so nothing is kept between calls.
+- **🐳 Small, locked-down image.** Distroless, runs as a non-root user, contains only the Quartermarr binary.
+- **🤐 Secrets stay out of errors.** API keys and tokens are removed from anything returned to the assistant.
+- **🏷️ Labelled tools.** Every tool is marked read-only, additive or destructive, so your AI app can ask before running it. The only destructive ones remove titles from a Plex collection (never from the library) and approve or decline requests.
+- **🤖 Automated checks.** CI runs `go vet`, the tests and an image build on every push; Dependabot sends one bundled update a month.
+
+More in [Security](docs/security.md).
+
+## 🛠️ Tools
+
+**Overseerr / Seerr**
+
+| Tool | What it's for |
 |---|---|
-| **Overseerr** | `overseerr_request_title` (search and request in one step), `overseerr_search`, `overseerr_request_by_id`, `overseerr_list_requests`, `overseerr_review_request` (approve or decline) |
-| **Collections** | `overseerr_discover`, `overseerr_request_many` (with `collection`), `plex_plan_collection`, `plex_sync_collections`, `plex_collection_plans`: request a list and the Plex collection fills in as downloads finish |
-| **Plex** | `plex_libraries`, `plex_search`, `plex_collections`, `plex_add_to_collection` (creates the collection if needed), `plex_remove_from_collection` |
-| **Sonarr** | `sonarr_list`, `sonarr_queue`, `sonarr_search` |
-| **Radarr** | `radarr_list`, `radarr_queue`, `radarr_search` |
+| `overseerr_request_title` | Search and request in one step. Skips titles already requested or available. |
+| `overseerr_search` | Search, showing what is already requested or available. |
+| `overseerr_request_by_id` | Request a specific title after an ambiguous name. |
+| `overseerr_list_requests` | Recent requests and their status, filtered by pending, approved and so on. |
+| `overseerr_review_request` | Approve or decline a pending request. |
 
-`overseerr_request_title`, `overseerr_request_many`, `plex_add_to_collection` and `plex_remove_from_collection` take `dry_run`, so the assistant can show you what would happen first.
+**Collections**
 
-`overseerr_request_title` is meant to just work: it requests the best match, but if a name is ambiguous (two *Dune*s) it requests nothing and returns candidates. It skips titles that are already requested or available.
+| Tool | What it's for |
+|---|---|
+| `overseerr_discover` | Find titles by keyword, genre, rating and year to build a list. |
+| `overseerr_request_many` | Request up to 40 titles at once, and optionally queue them for a Plex collection. |
+| `plex_plan_collection` | Queue titles for a collection; they are added as they arrive in Plex. |
+| `plex_sync_collections` | Check Plex now for queued titles that have arrived. Also runs by itself every 15 minutes. |
+| `plex_collection_plans` | Show queued collections and what is still downloading. |
 
-## Quick start
+**Plex**
 
-On your own computer (stdio, simplest: nothing to authenticate):
+| Tool | What it's for |
+|---|---|
+| `plex_libraries` | List libraries. |
+| `plex_search` | Find titles in a library. |
+| `plex_collections` | List collections, or the titles in one. |
+| `plex_add_to_collection` | Add titles to a collection, creating it if needed. |
+| `plex_remove_from_collection` | Remove titles from a collection. They stay in the library. |
+
+**Sonarr and Radarr**
+
+| Tool | What it's for |
+|---|---|
+| `sonarr_list` / `radarr_list` | What is in the library, with monitored and file status. |
+| `sonarr_queue` / `radarr_queue` | What is downloading, with progress and errors. |
+| `sonarr_search` / `radarr_search` | Tell Sonarr or Radarr to look for releases of something already in its library. |
+
+Details and more example prompts: [Tools](docs/tools.md).
+
+## 🚀 Quick start
+
+### Option 1: Unraid (recommended)
+
+In the Unraid terminal:
 
 ```sh
-go install github.com/chrismuench/quartermarr-mcp/src/cmd/quartermarr@latest
-# signs in to Overseerr with your Plex token, so requests are made as you
-claude mcp add quartermarr -e OVERSEERR_URL=http://192.168.1.10:5055 \
-  -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... -- quartermarr
+bash <(curl -fsSL https://raw.githubusercontent.com/chrismuench/quartermarr-mcp/main/scripts/unraid-setup.sh)
 ```
 
-Need your Plex token? Run `quartermarr plex-login`. To check things work without changing anything: `quartermarr check`.
+It gets your Plex token, asks for your Overseerr and Plex addresses, and prepares the template. Then **Docker**, **Add Container**, pick **quartermarr**, **Apply**. Full walk-through: [Unraid guide](docs/unraid.md).
 
-As a shared server (Docker or Unraid, HTTP; a token is generated on first start and shown in the logs):
+### Option 2: Docker
 
 ```sh
 docker run -d --name quartermarr -p 8080:8080 \
-  -e OVERSEERR_URL=http://192.168.1.10:5055 -e OVERSEERR_API_KEY=... \
-  -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=... \
+  -v /path/to/quartermarr:/data \
+  -e OVERSEERR_URL=http://192.168.1.10:5055 \
+  -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=your-plex-token \
   ghcr.io/chrismuench/quartermarr-mcp:latest
-
-claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
-  --header "Authorization: Bearer <token from the container logs>"
 ```
 
-## Documentation
+**Docker Compose:**
 
-- [Getting started](docs/getting-started.md)
-- [Configuration](docs/configuration.md)
-- [Tools and example prompts](docs/tools.md)
-- [Unraid](docs/unraid.md) (template in [chrismuench/unraid-templates](https://github.com/chrismuench/unraid-templates))
-- [Security](docs/security.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Releasing](docs/releasing.md)
-
-## Safety in one paragraph
-
-Your Overseerr key and Plex token are powerful. Keep Quartermarr on your LAN or VPN. Never forward its port on your router. claude.ai needs a public HTTPS address, so use a tunnel for that, as described in [Unraid](docs/unraid.md#optional-claudeai-in-a-browser-and-the-claude-phone-apps). HTTP mode will not start without a bearer token. The only destructive tool removes titles from a Plex collection, never from your library. See [Security](docs/security.md).
-
-## Development
-
+```yaml
+services:
+  quartermarr:
+    image: ghcr.io/chrismuench/quartermarr-mcp:latest
+    container_name: quartermarr
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./quartermarr:/data
+    environment:
+      - OVERSEERR_URL=http://192.168.1.10:5055
+      - PLEX_URL=http://192.168.1.10:32400
+      - PLEX_TOKEN=your-plex-token
+    restart: unless-stopped
 ```
-src/cmd/quartermarr   entry point (stdio and HTTP)
-src/internal/           api client, overseerr, plex, arr, tools
+
+The auth token is printed in the logs on first start (`docker logs quartermarr`) and saved in `/data/token`.
+
+### Option 3: On your own computer
+
+```sh
+go install github.com/chrismuench/quartermarr-mcp/src/cmd/quartermarr@latest
+claude mcp add quartermarr -e OVERSEERR_URL=http://192.168.1.10:5055 \
+  -e PLEX_URL=http://192.168.1.10:32400 -e PLEX_TOKEN=your-plex-token -- quartermarr
 ```
+
+Your AI app starts it directly, so there is no port or token.
+
+**🎟️ Need your Plex token?** Run `quartermarr plex-login` (or `docker run --rm -it ghcr.io/chrismuench/quartermarr-mcp plex-login`) and approve the sign-in in your browser.
+
+## 🔌 Connect your AI
+
+Use `http://<server-ip>:8080/mcp` with the header `Authorization: Bearer <token>`.
+
+| App | How |
+|---|---|
+| **Claude Code** | `claude mcp add --transport http quartermarr http://<server-ip>:8080/mcp --header "Authorization: Bearer <token>"` |
+| **Claude Desktop** | Through [mcp-remote](https://github.com/geelen/mcp-remote): [config example](docs/unraid.md#claude-desktop-local-config) |
+| **Open WebUI** | Admin Panel, Settings, External Tools: add an MCP server (Streamable HTTP) with the URL and token |
+| **LibreChat** | `type: streamable-http` in `librechat.yaml`: [example](docs/unraid.md#open-webui-and-librechat) |
+| **claude.ai, Claude phone apps** | Optional. These need a public HTTPS address: [how to do it safely](docs/unraid.md#optional-claudeai-in-a-browser-and-the-claude-phone-apps) |
+
+## ⚙️ Configuration
+
+| Variable | What it's for |
+|---|---|
+| `OVERSEERR_URL` | Overseerr or Seerr address |
+| `OVERSEERR_API_KEY` | Optional. Requests are made as the admin. Leave empty to sign in with your Plex token instead. |
+| `PLEX_URL`, `PLEX_TOKEN` | Plex address and token |
+| `SONARR_URL`, `SONARR_API_KEY` | Optional |
+| `RADARR_URL`, `RADARR_API_KEY` | Optional |
+| `QUARTERMARR_AUTH_TOKEN` | Optional. Your own token (16+ characters) instead of a generated one. |
+
+All variables: [Configuration](docs/configuration.md).
+
+## 🔧 Troubleshooting
+
+- **Check every service at once:** `quartermarr check` (in Docker: `docker exec quartermarr /quartermarr check`). It signs in to each service and files nothing.
+- **Connection refused to Overseerr or Plex:** inside a container, `localhost` is the container itself. Use the server's LAN IP.
+- **401 from your AI app:** the `Authorization: Bearer <token>` header is missing or wrong.
+- **Is it up?** Open `http://<server-ip>:8080/healthz`. It should say `ok`.
+
+More in [Troubleshooting](docs/troubleshooting.md).
+
+## 📚 Documentation
+
+- **[Getting started](docs/getting-started.md)**: stdio versus HTTP, step by step
+- **[Unraid](docs/unraid.md)**: install, networking, connecting each AI app
+- **[Tools](docs/tools.md)**: every tool and example prompts
+- **[Configuration](docs/configuration.md)**: all settings and how Overseerr sign-in works
+- **[Security](docs/security.md)** and **[Troubleshooting](docs/troubleshooting.md)**
+- **[Releasing](docs/releasing.md)**: for maintainers
+
+## 🧑‍💻 Development
 
 ```sh
 go vet ./... && go test ./...
 ```
 
-Works with Overseerr and should work with its successor Seerr (same API).
+`src/cmd/quartermarr` is the entry point (stdio and HTTP), and `src/internal/` holds the Overseerr, Plex and \*arr clients and the tools. Built on the official [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk).
 
-## License
+## 📄 License
 
-MIT
+MIT, see [LICENSE](LICENSE).
+
+## 🙏 Acknowledgments
+
+- [Overseerr](https://overseerr.dev/) and its successor [Seerr](https://github.com/seerr-team/seerr)
+- [Plex](https://www.plex.tv/), [Sonarr](https://sonarr.tv/) and [Radarr](https://radarr.video/)
+- [Model Context Protocol](https://modelcontextprotocol.io)

@@ -16,6 +16,16 @@ Quartermarr runs on Unraid as a small container that your AI app connects to ove
 
 ## Install
 
+**Quickest:** in the Unraid terminal, run
+
+```sh
+bash <(curl -fsSL https://raw.githubusercontent.com/chrismuench/quartermarr-mcp/main/scripts/unraid-setup.sh)
+```
+
+It creates the appdata folder, gets your Plex token (you approve in your browser), asks for your Overseerr and Plex addresses, and saves a filled-in template. Then do steps 2 to 5 below. ([Read the script](../scripts/unraid-setup.sh) first if you like; it changes nothing else.)
+
+**By hand:**
+
 Once Quartermarr is listed in Community Applications, search for it in the **Apps** tab, then continue at step 3 (still run the `mkdir` and `chown` from step 1 first). Until then, add the template by hand:
 
 1. In the Unraid terminal, create the appdata folder and download the template:
