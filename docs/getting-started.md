@@ -47,7 +47,7 @@ Claude Desktop, in `claude_desktop_config.json`:
       "command": "quartermarr",
       "env": {
         "OVERSEERR_URL": "http://192.168.1.10:5055",
-                "PLEX_URL": "http://192.168.1.10:32400",
+        "PLEX_URL": "http://192.168.1.10:32400",
         "PLEX_TOKEN": "..."
       }
     }

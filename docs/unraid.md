@@ -1,47 +1,136 @@
 # Unraid
 
-## Option A: use the template (easiest)
+Quartermarr runs on Unraid as a small container that your AI client connects to over the network. These steps take about ten minutes.
 
-1. Open the Unraid terminal (top-right `>_` icon) and run:
+## What you need
+
+- Overseerr (or Seerr) and/or Plex running and reachable from Unraid. Sonarr and Radarr are optional.
+- Your **Plex token**. Plex calls it the X-Plex-Token; there is no API key. Easiest way: open the Unraid terminal (the `>_` icon, top right) and run
+
+  ```sh
+  docker run --rm -it ghcr.io/chrismuench/quartermarr-mcp plex-login
+  ```
+
+  It prints a link. Open it, approve the sign-in, and the token is printed in the terminal. Nothing is saved. The manual way is in [Getting started](getting-started.md#1-get-your-plex-token).
+- Optional: an Overseerr API key (Overseerr, Settings, General). Without one, Quartermarr signs in to Overseerr with your Plex token and requests are made as you. With one, requests are made as the admin. See [How Overseerr login works](configuration.md#how-overseerr-login-works).
+
+## Install
+
+Quartermarr is not in Community Applications yet, so you add its template by hand.
+
+1. In the Unraid terminal, create the appdata folder and download the template:
 
    ```sh
+   mkdir -p /mnt/user/appdata/quartermarr
+   chown 99:100 /mnt/user/appdata/quartermarr
    wget -O /boot/config/plugins/dockerMan/templates-user/my-quartermarr.xml \
      https://raw.githubusercontent.com/chrismuench/quartermarr-mcp/main/unraid/quartermarr.xml
    ```
-2. Go to **Docker**, **Add Container**, and choose **quartermarr** from the **Template** dropdown (under "User templates").
-3. Fill in:
-   - **Auth token**: leave empty. A token is generated on first start (see "Connect your client").
-   - **Overseerr/Seerr URL and API key**, **Plex URL and token**. Sonarr and Radarr are under Show more settings.
-   - Use your Unraid server's LAN address in the URLs, for example `http://192.168.1.10:5055`. `localhost` inside a container means the container itself.
-   - If port 8080 is already used by another app, change the **host** side of the port (for example 8099). Leave the container side at 8080.
-4. **Apply**.
 
-## Option B: no template
+   The `chown` matters. The container runs as `nobody:users` (99:100) like most Unraid apps. If Unraid creates the folder itself it is owned by root, the token cannot be saved, and you get a new token on every restart.
 
-**Add Container**, then:
+2. Go to **Docker**, **Add Container**, and pick **quartermarr** from the **Template** dropdown (under "User templates").
 
-- Name `quartermarr`
-- Repository `ghcr.io/chrismuench/quartermarr-mcp:latest`
-- Add a Port: container 8080, host 8080
-- Add a Path: container `/data`, host `/mnt/user/appdata/quartermarr`
-- Extra Parameters: `--user 99:100` (so it can write to appdata)
-- Add Variables from the [configuration table](configuration.md)
+3. Fill in the services you use. Leave the rest empty.
+   - **Overseerr URL** and **Plex URL**: use your Unraid server's LAN IP, for example `http://192.168.1.10:5055` and `http://192.168.1.10:32400`. Not `localhost`: inside a container that means the container itself. Also see [Networking](#networking).
+   - **Plex token**: from the step above.
+   - **Overseerr API key**: optional, see above.
+   - Sonarr, Radarr, your own auth token and the collection sync interval are under **Show more settings**.
+   - **MCP port**: if 8080 is already used by another app, change the **host** port (for example to 8099) and leave the container port at 8080.
 
-## Connect your client
+4. Click **Apply**.
 
-On first start Quartermarr generates a token, saves it in the appdata folder (`/mnt/user/appdata/quartermarr/token`) and prints it once in the container logs (Docker tab, container menu, Logs). Copy it from either place. To choose your own, set the Auth token field (16+ characters).
+5. Check it. In the Docker tab, click the quartermarr icon, then **WebUI**. The page should say `ok`. Then click **Logs**. You should see `starting with: [overseerr plex]` (or whichever services you set) and, on the first start only, a line starting `AUTH TOKEN`. Copy the token. It is also saved in `/mnt/user/appdata/quartermarr/token` (`cat` it from the Unraid terminal).
+
+6. Optional: check that it can sign in to each service. In the Unraid terminal:
+
+   ```sh
+   docker exec quartermarr /quartermarr check
+   ```
+
+   It prints who it is acting as in each service and files nothing. The container has no shell, so the **Console** button does nothing. Use `docker exec ... /quartermarr <command>` instead.
+
+## Networking
+
+The template uses the default **bridge** network. That works for nearly everyone as long as the URLs use the server's LAN IP.
+
+- **Your apps are on a custom Docker network** (often called `proxynet`, used with SWAG or Nginx Proxy Manager): set Quartermarr's **Network Type** to the same network. Then you can use container names, for example `http://overseerr:5055` and `http://plex:32400`.
+- **Plex uses host networking** (the usual Plex setup): use the LAN IP, `http://192.168.1.10:32400`.
+- **A container has its own IP on `br0`**: use that container's IP. Containers on `br0` cannot reach the Unraid host itself unless **Settings, Docker, Host access to custom networks** is on.
+
+## Connect your AI
+
+Your MCP endpoint is `http://<unraid-ip>:8080/mcp`, and every request needs the header `Authorization: Bearer <token>`.
+
+### Claude Code
 
 ```sh
-claude mcp add --transport http quartermarr http://<unraid-ip>:8080/mcp \
-  --header "Authorization: Bearer <your token>"
+claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
+  --header "Authorization: Bearer <token>"
 ```
 
-Check it is up: open `http://<unraid-ip>:8080/healthz` in a browser, which should say `ok`.
+### Claude Desktop (local config)
+
+Claude Desktop's config file only starts local programs, so use [mcp-remote](https://github.com/geelen/mcp-remote) (needs Node.js) as a bridge. In `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "quartermarr": {
+      "command": "npx",
+      "args": [
+        "mcp-remote", "http://192.168.1.10:8080/mcp",
+        "--header", "Authorization:${AUTH_HEADER}",
+        "--allow-http"
+      ],
+      "env": { "AUTH_HEADER": "Bearer <token>" }
+    }
+  }
+}
+```
+
+Write `Authorization:${AUTH_HEADER}` with no space, as shown; the space goes in the env value. This avoids a Windows argument bug. `--allow-http` is needed because the address is plain HTTP. That is fine on your own LAN or Tailscale.
+
+### Open WebUI and LibreChat
+
+- **Open WebUI** (0.6.31 or later): **Admin Panel**, **Settings**, **External Tools**, add an MCP server using Streamable HTTP with the URL above, and give it the token as a Bearer token.
+- **LibreChat**, in `librechat.yaml`, then restart LibreChat:
+
+  ```yaml
+  mcpServers:
+    quartermarr:
+      type: streamable-http
+      url: http://192.168.1.10:8080/mcp
+      headers:
+        Authorization: "Bearer ${QUARTERMARR_TOKEN}"
+  ```
+
+### Away from home
+
+Use a VPN such as Tailscale or WireGuard and keep the same LAN address (or the server's Tailscale IP). Nothing has to be opened to the internet.
+
+### claude.ai, the Claude phone apps and Desktop connectors
+
+These connect from Anthropic's servers, not from your device, so Quartermarr needs a public **HTTPS** address. Do **not** forward port 8080 on your router. Use one of these:
+
+- **Tailscale Funnel**, with the Tailscale plugin installed on Unraid. In the Unraid terminal run `tailscale funnel --bg 8080`. The first time, it prints a link to turn Funnel on for your tailnet. Your address is `https://<server>.<tailnet>.ts.net/mcp`. Run `tailscale funnel reset` to turn it off. Unraid's per-container **Use Tailscale** switch does not work with this image, because the image has no shell.
+- **Cloudflare Tunnel**, with a `cloudflared` container: add a public hostname that points to `http://<unraid-ip>:8080`.
+- **A reverse proxy you already run** (SWAG or Nginx Proxy Manager) with a valid HTTPS certificate.
+
+Then in Claude: **Settings**, **Connectors**, **Add custom connector**. Enter the HTTPS URL ending in `/mcp`, choose no sign-in, and add the request header `Authorization` with the value `Bearer <token>`.
+
+The token is then the only thing protecting it from the internet. Keep it secret. If it leaks, delete `/mnt/user/appdata/quartermarr/token` and restart the container to get a new one, then update your clients.
 
 ## Updating
 
-Unraid shows an update badge when a new `latest` image is published. Click **apply update**. Pin a version by using a tag such as `:0.1.0` as the repository tag.
+- **New version**: Unraid shows **update ready** on the Docker tab when a new `latest` image is out. Click it, then **apply update**. To stay on one version, set the repository to a tag such as `ghcr.io/chrismuench/quartermarr-mcp:0.5.1`.
+- **New template settings**: Unraid copies the template once, at install. Settings added to the template later do not show up in your existing container. Add them by hand (**Edit**, **Add another Path, Port, Variable**) using the names in [Configuration](configuration.md). Or download the template again (install step 1, without the `mkdir` and `chown`), then re-create the container from it. Your appdata and token are kept.
 
-## Do not expose it to the internet
+## Unraid problems
 
-Anyone with the token can request media and edit your Plex collections. Keep port 8080 on your LAN or behind a VPN such as Tailscale or WireGuard. If you must put it behind a reverse proxy, use HTTPS and keep the token.
+- **The token changes after every restart.** The logs say `could not save the token`. Run `chown 99:100 /mnt/user/appdata/quartermarr` and restart the container.
+- **Connection refused or timeouts to Overseerr or Plex.** The URL probably says `localhost` or a container name on the wrong network. See [Networking](#networking).
+- **The container stops right away.** The logs say `no services configured`. Fill in a URL, plus its key or token, for at least one service.
+- **Console does nothing.** This is expected, because the image has no shell. Use `docker exec quartermarr /quartermarr check`.
+
+More in [Troubleshooting](troubleshooting.md).

@@ -57,7 +57,7 @@ claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
 
 ## Safety in one paragraph
 
-Your Overseerr key and Plex token are powerful. Keep Quartermarr on your LAN or VPN, never on the open internet. HTTP mode will not start without a bearer token. The only destructive tool removes titles from a Plex collection, never from your library. See [Security](docs/security.md).
+Your Overseerr key and Plex token are powerful. Keep Quartermarr on your LAN or VPN. Never forward its port on your router. claude.ai needs a public HTTPS address, so use a tunnel for that, as described in [Unraid](docs/unraid.md#claudeai-the-claude-phone-apps-and-desktop-connectors). HTTP mode will not start without a bearer token. The only destructive tool removes titles from a Plex collection, never from your library. See [Security](docs/security.md).
 
 ## Development
 
