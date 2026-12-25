@@ -175,6 +175,16 @@ func (c *Client) Request(ctx context.Context, mediaType string, tmdbID int, seas
 	return &out, nil
 }
 
+// SetRequestStatus approves or declines a request (action "approve" or "decline").
+// Overseerr requires the Manage Requests permission or admin.
+func (c *Client) SetRequestStatus(ctx context.Context, requestID int, action string) (*RequestInfo, error) {
+	var out RequestInfo
+	if err := c.do(ctx, http.MethodPost, fmt.Sprintf("/request/%d/%s", requestID, action), nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 type RequestSummary struct {
 	ID        int    `json:"id"`
 	Status    string `json:"status"`

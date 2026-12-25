@@ -12,11 +12,13 @@ One small Go binary or container. Each service is optional: Quartermarr only off
 
 | Service | Tools |
 |---|---|
-| **Overseerr** | `overseerr_request_title` (search and request in one step), `overseerr_search`, `overseerr_request_by_id`, `overseerr_list_requests` |
+| **Overseerr** | `overseerr_request_title` (search and request in one step), `overseerr_search`, `overseerr_request_by_id`, `overseerr_list_requests`, `overseerr_review_request` (approve or decline) |
 | **Collections** | `overseerr_discover`, `overseerr_request_many` (with `collection`), `plex_plan_collection`, `plex_sync_collections`, `plex_collection_plans`: request a list and the Plex collection fills in as downloads finish |
 | **Plex** | `plex_libraries`, `plex_search`, `plex_collections`, `plex_add_to_collection` (creates the collection if needed), `plex_remove_from_collection` |
 | **Sonarr** | `sonarr_list`, `sonarr_queue`, `sonarr_search` |
 | **Radarr** | `radarr_list`, `radarr_queue`, `radarr_search` |
+
+`overseerr_request_title`, `overseerr_request_many`, `plex_add_to_collection` and `plex_remove_from_collection` take `dry_run`, so the assistant can show you what would happen first.
 
 `overseerr_request_title` is meant to just work: it requests the best match, but if a name is ambiguous (two *Dune*s) it requests nothing and returns candidates. It skips titles that are already requested or available.
 
@@ -57,7 +59,7 @@ claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
 
 ## Safety in one paragraph
 
-Your Overseerr key and Plex token are powerful. Keep Quartermarr on your LAN or VPN. Never forward its port on your router. claude.ai needs a public HTTPS address, so use a tunnel for that, as described in [Unraid](docs/unraid.md#claudeai-the-claude-phone-apps-and-desktop-connectors). HTTP mode will not start without a bearer token. The only destructive tool removes titles from a Plex collection, never from your library. See [Security](docs/security.md).
+Your Overseerr key and Plex token are powerful. Keep Quartermarr on your LAN or VPN. Never forward its port on your router. claude.ai needs a public HTTPS address, so use a tunnel for that, as described in [Unraid](docs/unraid.md#optional-claudeai-in-a-browser-and-the-claude-phone-apps). HTTP mode will not start without a bearer token. The only destructive tool removes titles from a Plex collection, never from your library. See [Security](docs/security.md).
 
 ## Development
 

@@ -25,6 +25,8 @@ var (
 	addOnce = &mcp.ToolAnnotations{DestructiveHint: &f, IdempotentHint: true}
 	// removes takes titles out of a Plex collection (never out of the library).
 	removes = &mcp.ToolAnnotations{DestructiveHint: &t, IdempotentHint: true}
+	// decides approves or declines a request; a decline cannot be undone from here.
+	decides = &mcp.ToolAnnotations{DestructiveHint: &t, IdempotentHint: true}
 )
 
 type Candidate struct {
@@ -66,9 +68,10 @@ type RequestTitleIn struct {
 	MediaType string `json:"media_type,omitempty" jsonschema:"movie or tv; leave empty to match either"`
 	Seasons   []int  `json:"seasons,omitempty" jsonschema:"TV only: season numbers to request; empty means all seasons"`
 	Is4K      bool   `json:"is_4k,omitempty" jsonschema:"request the 4K version"`
+	DryRun    bool   `json:"dry_run,omitempty" jsonschema:"preview only: show what would be requested without requesting anything"`
 }
 type RequestOut struct {
-	Outcome    string      `json:"outcome" jsonschema:"requested, already_requested, already_available, or needs_choice"`
+	Outcome    string      `json:"outcome" jsonschema:"requested, would_request (dry run), already_requested, already_available, or needs_choice"`
 	Message    string      `json:"message"`
 	RequestID  int         `json:"request_id,omitempty"`
 	TMDBID     int         `json:"tmdb_id,omitempty"`
@@ -82,6 +85,14 @@ type RequestIDIn struct {
 	TMDBID    int    `json:"tmdb_id" jsonschema:"TMDB id from overseerr_search"`
 	Seasons   []int  `json:"seasons,omitempty" jsonschema:"TV only: season numbers; empty means all seasons"`
 	Is4K      bool   `json:"is_4k,omitempty"`
+}
+
+type ReviewIn struct {
+	RequestID int    `json:"request_id" jsonschema:"request id from overseerr_list_requests"`
+	Action    string `json:"action" jsonschema:"approve or decline"`
+}
+type ReviewOut struct {
+	Message string `json:"message"`
 }
 
 type ListRequestsIn struct {
@@ -157,6 +168,9 @@ func requestPick(ctx context.Context, o Seerr, pick *overseerr.Result, label str
 	case overseerr.StatusPending, overseerr.StatusProcess:
 		return RequestOut{Outcome: "already_requested", Title: label, Message: label + " is already " + overseerr.StatusName(pick.Status()) + "."}, nil
 	}
+	if in.DryRun {
+		return RequestOut{Outcome: "would_request", Title: label, Message: "Would request " + label + " (dry run, nothing requested)."}, nil
+	}
 	info, err := o.Request(ctx, pick.MediaType, pick.ID, in.Seasons, in.Is4K)
 	if isConflict(err) {
 		return RequestOut{Outcome: "already_requested", Title: label, Message: label + " is already requested."}, nil
@@ -206,6 +220,7 @@ type RequestManyIn struct {
 	Items      []ManyItem `json:"items" jsonschema:"titles to request, at most 40"`
 	Collection string     `json:"collection,omitempty" jsonschema:"also queue these titles for this Plex collection (created and filled as they finish downloading)"`
 	Library    string     `json:"library,omitempty" jsonschema:"Plex library for the collection, e.g. Movies"`
+	DryRun     bool       `json:"dry_run,omitempty" jsonschema:"preview only: look every title up and show what would happen, without requesting or queueing anything"`
 }
 type RequestManyOut struct {
 	Results []RequestOut `json:"results"`
@@ -265,6 +280,8 @@ func RegisterOverseerr(s *mcp.Server, o *overseerr.Client, col *Collector) {
 			if it.TMDBID > 0 {
 				if it.MediaType != "movie" && it.MediaType != "tv" {
 					err = fmt.Errorf("media_type must be movie or tv when tmdb_id is given")
+				} else if in.DryRun {
+					r = RequestOut{Outcome: "would_request", Message: fmt.Sprintf("Would request %s %d (dry run; not checked whether it is already requested).", it.MediaType, it.TMDBID)}
 				} else {
 					r, err = requestID(ctx, o, it.MediaType, it.TMDBID, nil, false)
 					r.TMDBID, r.MediaType = it.TMDBID, it.MediaType
@@ -273,19 +290,27 @@ func RegisterOverseerr(s *mcp.Server, o *overseerr.Client, col *Collector) {
 					}
 				}
 			} else {
-				r, err = RequestByTitle(ctx, o, RequestTitleIn{Title: it.Title, Year: it.Year, MediaType: it.MediaType})
+				r, err = RequestByTitle(ctx, o, RequestTitleIn{Title: it.Title, Year: it.Year, MediaType: it.MediaType, DryRun: in.DryRun})
 			}
 			if err != nil {
 				r = RequestOut{Outcome: "error", Title: it.Title, Message: err.Error()}
 			}
 			counts[r.Outcome]++
 			out.Results = append(out.Results, r)
-			if r.TMDBID > 0 && (r.Outcome == "requested" || r.Outcome == "already_requested" || r.Outcome == "already_available") {
+			if r.TMDBID > 0 && (r.Outcome == "requested" || r.Outcome == "would_request" || r.Outcome == "already_requested" || r.Outcome == "already_available") {
 				planItems = append(planItems, plans.Item{TMDBID: r.TMDBID, Title: r.Title})
 			}
 		}
 		out.Message = fmt.Sprintf("%d requested, %d already requested, %d already available, %d need a choice or failed.",
 			counts["requested"], counts["already_requested"], counts["already_available"], counts["needs_choice"]+counts["error"])
+		if in.DryRun {
+			out.Message = fmt.Sprintf("Dry run, nothing requested: %d would be requested, %d already requested, %d already available, %d need a choice or failed.",
+				counts["would_request"], counts["already_requested"], counts["already_available"], counts["needs_choice"]+counts["error"])
+			if in.Collection != "" {
+				out.Message += fmt.Sprintf(" %d title(s) would be queued for the %q collection.", len(planItems), in.Collection)
+			}
+			return nil, out, nil
+		}
 		if in.Collection != "" && len(planItems) > 0 {
 			st, err := col.Plan(ctx, in.Library, in.Collection, planItems)
 			if err != nil {
@@ -324,6 +349,35 @@ func RegisterOverseerr(s *mcp.Server, o *overseerr.Client, col *Collector) {
 		}
 		out, err := requestID(ctx, o, in.MediaType, in.TMDBID, in.Seasons, in.Is4K)
 		return nil, out, err
+	})
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "overseerr_review_request", Title: "Approve or decline a request",
+		Description: "Approve or decline a pending Overseerr request (ids from overseerr_list_requests with filter pending). " +
+			"Needs an Overseerr user with Manage Requests, or an API key. Confirm with the user before declining.",
+		Annotations: decides,
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReviewIn) (*mcp.CallToolResult, ReviewOut, error) {
+		if in.Action != "approve" && in.Action != "decline" {
+			return nil, ReviewOut{}, fmt.Errorf("action must be approve or decline")
+		}
+		if in.RequestID <= 0 {
+			return nil, ReviewOut{}, fmt.Errorf("request_id is required (from overseerr_list_requests)")
+		}
+		_, err := o.SetRequestStatus(ctx, in.RequestID, in.Action)
+		var ae *api.Error
+		if errors.As(err, &ae) && ae.Status == http.StatusForbidden {
+			return nil, ReviewOut{}, fmt.Errorf("Overseerr refused: this Overseerr user cannot manage requests. Give it the Manage Requests permission, or set OVERSEERR_API_KEY")
+		}
+		if errors.As(err, &ae) && ae.Status == http.StatusNotFound {
+			return nil, ReviewOut{}, fmt.Errorf("no request %d; check the id with overseerr_list_requests", in.RequestID)
+		}
+		if err != nil {
+			return nil, ReviewOut{}, err
+		}
+		verb := "Approved"
+		if in.Action == "decline" {
+			verb = "Declined"
+		}
+		return nil, ReviewOut{Message: fmt.Sprintf("%s request %d.", verb, in.RequestID)}, nil
 	})
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "overseerr_list_requests", Title: "List requests",

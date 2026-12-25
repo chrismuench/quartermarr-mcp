@@ -1,6 +1,6 @@
 # Unraid
 
-Quartermarr runs on Unraid as a small container that your AI client connects to over the network. These steps take about ten minutes.
+Quartermarr runs on Unraid as a small container that your AI app connects to over your home network. Nothing is opened to the internet: no port forwarding, no Cloudflare, no public address. These steps take about ten minutes.
 
 ## What you need
 
@@ -60,7 +60,9 @@ The template uses the default **bridge** network. That works for nearly everyone
 
 ## Connect your AI
 
-Your MCP endpoint is `http://<unraid-ip>:8080/mcp`, and every request needs the header `Authorization: Bearer <token>`.
+Your AI app talks straight to Quartermarr on your home network. Your MCP endpoint is `http://<unraid-ip>:8080/mcp`, and every request needs the header `Authorization: Bearer <token>`.
+
+This works for apps that run on your own computer: Claude Code, Claude Desktop, Open WebUI, LibreChat and similar. The only exceptions are claude.ai in a browser and the Claude phone apps. They connect from Anthropic's servers, so they cannot see your home network (see the [last section](#optional-claudeai-in-a-browser-and-the-claude-phone-apps)).
 
 ### Claude Code
 
@@ -107,11 +109,11 @@ Write `Authorization:${AUTH_HEADER}` with no space, as shown; the space goes in 
 
 ### Away from home
 
-Use a VPN such as Tailscale or WireGuard and keep the same LAN address (or the server's Tailscale IP). Nothing has to be opened to the internet.
+Use Tailscale or WireGuard on your laptop, and use the server's Tailscale IP (or its LAN address over WireGuard) in the same settings. Still nothing is opened to the internet.
 
-### claude.ai, the Claude phone apps and Desktop connectors
+### Optional: claude.ai in a browser and the Claude phone apps
 
-These connect from Anthropic's servers, not from your device, so Quartermarr needs a public **HTTPS** address. Do **not** forward port 8080 on your router. Use one of these:
+Skip this unless you need it. These apps, and connectors added under Claude Desktop's **Settings, Connectors**, connect from Anthropic's servers, not from your device. So Quartermarr would need a public **HTTPS** address. Using Claude Code or Claude Desktop with the setup above avoids all of this. If you do want it, never forward port 8080 on your router. Use one of these:
 
 - **Tailscale Funnel**, with the Tailscale plugin installed on Unraid. In the Unraid terminal run `tailscale funnel --bg 8080`. The first time, it prints a link to turn Funnel on for your tailnet. Your address is `https://<server>.<tailnet>.ts.net/mcp`. Run `tailscale funnel reset` to turn it off. Unraid's per-container **Use Tailscale** switch does not work with this image, because the image has no shell.
 - **Cloudflare Tunnel**, with a `cloudflared` container: add a public hostname that points to `http://<unraid-ip>:8080`.

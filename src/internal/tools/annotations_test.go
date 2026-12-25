@@ -12,7 +12,8 @@ import (
 	"github.com/chrismuench/quartermarr-mcp/src/internal/plex"
 )
 
-// Every tool has a title and says whether it changes anything; only collection removal is destructive.
+// Every tool has a title and says whether it changes anything; only collection removal and
+// approving/declining requests are marked destructive.
 func TestToolAnnotations(t *testing.T) {
 	st, _ := plans.Open(t.TempDir())
 	col := &Collector{P: plex.New("http://plex.invalid", "tok"), St: st}
@@ -37,8 +38,8 @@ func TestToolAnnotations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Tools) != 20 {
-		t.Errorf("got %d tools, want 20", len(res.Tools))
+	if len(res.Tools) != 21 {
+		t.Errorf("got %d tools, want 21", len(res.Tools))
 	}
 	for _, tool := range res.Tools {
 		a := tool.Annotations
@@ -47,7 +48,7 @@ func TestToolAnnotations(t *testing.T) {
 			t.Errorf("%s: no title", tool.Name)
 		case a == nil:
 			t.Errorf("%s: no annotations", tool.Name)
-		case tool.Name == "plex_remove_from_collection":
+		case tool.Name == "plex_remove_from_collection" || tool.Name == "overseerr_review_request":
 			if a.DestructiveHint == nil || !*a.DestructiveHint || !a.IdempotentHint {
 				t.Errorf("%s: want destructive and idempotent", tool.Name)
 			}

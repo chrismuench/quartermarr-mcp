@@ -30,6 +30,7 @@ type CollectionEditIn struct {
 	Library    string   `json:"library" jsonschema:"library name, e.g. Movies"`
 	Collection string   `json:"collection" jsonschema:"collection name; created on add if it does not exist"`
 	Titles     []string `json:"titles" jsonschema:"titles already in the Plex library"`
+	DryRun     bool     `json:"dry_run,omitempty" jsonschema:"preview only: show which titles would change, without changing the collection"`
 }
 type CollectionEditOut struct {
 	Changed  []string `json:"changed"`
@@ -129,6 +130,10 @@ func RegisterPlex(s *mcp.Server, p *plex.Client) {
 			out.Message = "None of those titles were found in " + lib.Title + "; nothing changed."
 			return nil, out, nil
 		}
+		if in.DryRun {
+			out.Message = fmt.Sprintf("Dry run: would add %d title(s) to %q. Nothing changed.", len(keys), in.Collection)
+			return nil, out, nil
+		}
 		col, err := findCollection(ctx, p, lib, in.Collection)
 		if err != nil {
 			return nil, out, err
@@ -144,7 +149,7 @@ func RegisterPlex(s *mcp.Server, p *plex.Client) {
 	})
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "plex_remove_from_collection", Title: "Remove from Plex collection",
-		Description: "Remove titles (by name) from a Plex collection. The titles stay in the library.",
+		Description: "Remove titles (by name) from a Plex collection. The titles stay in the library. Use dry_run to show the user what would be removed first.",
 		Annotations: removes,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in CollectionEditIn) (*mcp.CallToolResult, CollectionEditOut, error) {
 		lib, err := p.FindLibrary(ctx, in.Library)
@@ -167,6 +172,11 @@ func RegisterPlex(s *mcp.Server, p *plex.Client) {
 			found := false
 			for _, m := range members {
 				if overseerr.Normalize(m.Title) == overseerr.Normalize(t) {
+					if in.DryRun {
+						out.Changed = append(out.Changed, m.Title)
+						found = true
+						break
+					}
 					if err := p.RemoveFromCollection(ctx, col.RatingKey, m.RatingKey); err != nil {
 						return nil, out, err
 					}
@@ -180,6 +190,9 @@ func RegisterPlex(s *mcp.Server, p *plex.Client) {
 			}
 		}
 		out.Message = fmt.Sprintf("Removed %d title(s) from %q.", len(out.Changed), in.Collection)
+		if in.DryRun {
+			out.Message = fmt.Sprintf("Dry run: would remove %d title(s) from %q. Nothing changed.", len(out.Changed), in.Collection)
+		}
 		return nil, out, nil
 	})
 }
