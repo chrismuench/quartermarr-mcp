@@ -84,7 +84,17 @@ claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
 
 ### Claude Desktop (local config)
 
-Do **not** use **Settings, Connectors** (or **Add custom connector**). That screen only accepts `https://` addresses, because connectors are reached from Anthropic's servers, and those cannot see your home network. Use the config file instead: **Settings, Developer, Edit Config**.
+Do **not** use **Settings, Connectors** (or **Add custom connector**). That screen only accepts `https://` addresses, because connectors are reached from Anthropic's servers, and those cannot see your home network. Use the config file instead. Settings menus change between versions, so open the file directly:
+
+- **Mac**, in Terminal:
+  ```sh
+  mkdir -p ~/Library/Application\ Support/Claude
+  touch ~/Library/Application\ Support/Claude/claude_desktop_config.json
+  open -e ~/Library/Application\ Support/Claude/claude_desktop_config.json
+  ```
+- **Windows**: press Win+R and run `notepad %APPDATA%\Claude\claude_desktop_config.json`.
+
+After saving, quit Claude Desktop completely (Cmd+Q on a Mac) and reopen it.
 
 The config file only starts local programs, so use [mcp-remote](https://github.com/geelen/mcp-remote) (needs Node.js) as a bridge. In `claude_desktop_config.json`:
 

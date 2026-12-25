@@ -149,7 +149,7 @@ func connectHelp(publicURL, addr string) []string {
 	}
 	if strings.HasPrefix(base, "http://") {
 		lines = append(lines,
-			"  Claude Desktop (Settings, Developer, Edit Config; needs Node.js), add inside \"mcpServers\":",
+			"  Claude Desktop (needs Node.js), in claude_desktop_config.json (Mac: ~/Library/Application Support/Claude/, Windows: %APPDATA%\\Claude\\) add inside \"mcpServers\":",
 			`    "quartermarr": {"command": "npx", "args": ["mcp-remote", "`+url+`", "--header", "Authorization:${AUTH_HEADER}", "--allow-http"], "env": {"AUTH_HEADER": "Bearer <token>"}}`,
 			"  Claude's Connectors screen (claude.ai, phone apps) only takes https and cannot reach a home address; see the Unraid guide.",
 		)

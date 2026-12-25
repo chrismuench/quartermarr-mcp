@@ -130,7 +130,7 @@ Authorization: Bearer <that token>.
     claude mcp add --transport http quartermarr http://$lan_ip:$port/mcp \\
       --header "Authorization: Bearer <token>"
 
-  Claude Desktop: use Settings, Developer, Edit Config with mcp-remote (see the guide).
+  Claude Desktop: edit claude_desktop_config.json and use mcp-remote (see the guide).
   Not Settings, Connectors: that screen only takes https and cannot reach your home network.
 
 Full guide: https://github.com/chrismuench/quartermarr-mcp/blob/main/docs/unraid.md
