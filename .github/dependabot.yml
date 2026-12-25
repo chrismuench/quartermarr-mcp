@@ -1,11 +1,18 @@
 version: 2
+# One bundled PR per ecosystem per month, instead of one PR per package.
 updates:
   - package-ecosystem: gomod
     directory: /
-    schedule: {interval: weekly}
+    schedule: {interval: monthly}
+    groups:
+      go-modules: {patterns: ["*"]}
   - package-ecosystem: github-actions
     directory: /
-    schedule: {interval: weekly}
+    schedule: {interval: monthly}
+    groups:
+      actions: {patterns: ["*"]}
   - package-ecosystem: docker
     directory: /
-    schedule: {interval: weekly}
+    schedule: {interval: monthly}
+    groups:
+      docker: {patterns: ["*"]}
