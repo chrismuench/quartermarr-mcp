@@ -40,7 +40,7 @@ func TestRequestManyThenCollectAsTitlesArrive(t *testing.T) {
 
 	// Fake Plex with a stateful library and collections.
 	var mu sync.Mutex
-	inPlex := []string{`{"ratingKey":"100","title":"Elf","type":"movie","Guid":[{"id":"tmdb://10"}]}`}
+	inPlex := []string{`{"ratingKey":"100","title":"Elf","type":"movie","guid":"plex://movie/aaa","Guid":[{"id":"tmdb://10"}]}`}
 	collections := []string{}
 	var members []string
 	plexSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -103,7 +103,7 @@ func TestRequestManyThenCollectAsTitlesArrive(t *testing.T) {
 
 	// Klaus finishes downloading and appears in Plex; the next sync adds it to the existing collection.
 	mu.Lock()
-	inPlex = append(inPlex, `{"ratingKey":"200","title":"Klaus","type":"movie","Guid":[{"id":"tmdb://20"}]}`)
+	inPlex = append(inPlex, `{"ratingKey":"200","title":"Klaus","type":"movie","guid":"plex://movie/bbb","Guid":[{"id":"tmdb://20"}]}`)
 	mu.Unlock()
 	res, err = cs.CallTool(ctx, &mcp.CallToolParams{Name: "plex_sync_collections", Arguments: map[string]any{}})
 	if err != nil || res.IsError {

@@ -32,7 +32,11 @@ type Item struct {
 	Title     string `json:"title"`
 	Year      int    `json:"year,omitempty"`
 	Type      string `json:"type"`
-	Guid      []struct {
+	// Plex sends both "guid" (its own id, a string like plex://movie/...) and "Guid" (external ids).
+	// encoding/json matches keys case-insensitively unless a field matches exactly, so PlexGUID must
+	// exist for the string to land here instead of failing to decode into Guid.
+	PlexGUID string `json:"guid,omitempty"`
+	Guid     []struct {
 		ID string `json:"id"`
 	} `json:"Guid,omitempty"`
 }

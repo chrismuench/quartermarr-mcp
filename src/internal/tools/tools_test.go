@@ -92,7 +92,7 @@ func fakePlex(t *testing.T, log *[]string) *httptest.Server {
 			w.Write([]byte(`{"MediaContainer":{"Directory":[{"key":"1","title":"Movies","type":"movie"}]}}`))
 		case r.URL.Path == "/library/sections/1/all":
 			if r.URL.Query().Get("title") == "Heat" {
-				w.Write([]byte(`{"MediaContainer":{"Metadata":[{"ratingKey":"10","title":"Heat","year":1995,"type":"movie"},{"ratingKey":"11","title":"Heat Wave","type":"movie"}]}}`))
+				w.Write([]byte(`{"MediaContainer":{"Metadata":[{"ratingKey":"10","title":"Heat","year":1995,"type":"movie","guid":"plex://movie/5d776825880197001ec967c8","Guid":[{"id":"tmdb://949"}]},{"ratingKey":"11","title":"Heat Wave","type":"movie","guid":"plex://movie/5d7768"}]}}`))
 			} else {
 				w.Write([]byte(`{"MediaContainer":{}}`))
 			}
