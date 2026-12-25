@@ -31,6 +31,10 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          # No attestations: they turn the image into an OCI index with an "unknown/unknown"
+          # entry, and Unraid then shows "not available" instead of checking for updates.
+          provenance: false
+          sbom: false
           build-args: VERSION=${{ github.ref_name }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
