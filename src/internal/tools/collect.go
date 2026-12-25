@@ -127,7 +127,7 @@ type PlansOut struct {
 
 func RegisterCollector(s *mcp.Server, c *Collector) {
 	mcp.AddTool(s, &mcp.Tool{
-		Name: "plex_plan_collection",
+		Name: "plex_plan_collection", Title: "Queue a Plex collection",
 		Description: "Queue titles (by TMDB id) for a Plex collection. Ones already in Plex are added now; the rest are added automatically after they download " +
 			"(Plex can only collect titles it has). Usually overseerr_request_many does this for you.",
 		Annotations: additive,
@@ -136,14 +136,14 @@ func RegisterCollector(s *mcp.Server, c *Collector) {
 		return nil, st, err
 	})
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "plex_sync_collections",
+		Name: "plex_sync_collections", Title: "Sync queued collections",
 		Description: "Check Plex now and add any queued titles that have finished downloading to their collections. Also runs automatically in the background on a server.",
-		Annotations: additive,
+		Annotations: addOnce,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ NoIn) (*mcp.CallToolResult, SyncOut, error) {
 		return nil, SyncOut{Collections: c.Sync(ctx, "", "")}, nil
 	})
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "plex_collection_plans",
+		Name: "plex_collection_plans", Title: "Show queued collections",
 		Description: "Show queued collections and which titles are still waiting to download. Does not contact Plex.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ NoIn) (*mcp.CallToolResult, PlansOut, error) {

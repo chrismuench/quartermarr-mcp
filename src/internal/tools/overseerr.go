@@ -16,9 +16,15 @@ import (
 )
 
 var (
+	f, t = false, true
+	// readOnly tools only look things up.
 	readOnly = &mcp.ToolAnnotations{ReadOnlyHint: true}
-	f        = false
+	// additive tools add or start something; calling them twice does it twice.
 	additive = &mcp.ToolAnnotations{DestructiveHint: &f}
+	// addOnce tools add something but skip what is already there, so repeating a call changes nothing.
+	addOnce = &mcp.ToolAnnotations{DestructiveHint: &f, IdempotentHint: true}
+	// removes takes titles out of a Plex collection (never out of the library).
+	removes = &mcp.ToolAnnotations{DestructiveHint: &t, IdempotentHint: true}
 )
 
 type Candidate struct {
@@ -84,13 +90,15 @@ type ListRequestsIn struct {
 }
 type ListRequestsOut struct {
 	Requests []overseerr.RequestSummary `json:"requests"`
+	Total    int                        `json:"total" jsonschema:"how many requests match the filter"`
+	Hint     string                     `json:"hint,omitempty"`
 }
 
 // Seerr is the slice of the Overseerr client the tools need (an interface so tests can fake it).
 type Seerr interface {
 	Search(ctx context.Context, q string) ([]overseerr.Result, error)
 	Request(ctx context.Context, mediaType string, id int, seasons []int, is4k bool) (*overseerr.RequestInfo, error)
-	ListRequests(ctx context.Context, filter string, take int) ([]overseerr.RequestSummary, error)
+	ListRequests(ctx context.Context, filter string, take int) ([]overseerr.RequestSummary, int, error)
 }
 
 // RequestByTitle searches and requests the single best match, or returns candidates when unsure.
@@ -218,7 +226,7 @@ type DiscoverIn struct {
 
 func RegisterOverseerr(s *mcp.Server, o *overseerr.Client, col *Collector) {
 	mcp.AddTool(s, &mcp.Tool{
-		Name: "overseerr_discover",
+		Name: "overseerr_discover", Title: "Discover titles",
 		Description: "Find movies or shows by keyword, genre, rating, votes and year (TMDB data via Overseerr). Shows whether each is already requested or available. " +
 			"Use it to build lists such as highly rated Christmas movies, then pick the ones that truly fit and request them with overseerr_request_many.",
 		Annotations: readOnly,
@@ -234,10 +242,10 @@ func RegisterOverseerr(s *mcp.Server, o *overseerr.Client, col *Collector) {
 		return nil, SearchOut{Results: candidates(rs, 20)}, err
 	})
 	mcp.AddTool(s, &mcp.Tool{
-		Name: "overseerr_request_many",
+		Name: "overseerr_request_many", Title: "Request several titles",
 		Description: "Request several movies or shows at once, by title+year or TMDB id. Skips ones already requested or available. " +
 			"Give collection and library to also queue all of them for a Plex collection: Plex can only collect what it has, so titles are added automatically as each finishes downloading.",
-		Annotations: additive,
+		Annotations: addOnce,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in RequestManyIn) (*mcp.CallToolResult, RequestManyOut, error) {
 		if len(in.Items) == 0 || len(in.Items) > 40 {
 			return nil, RequestManyOut{}, fmt.Errorf("give between 1 and 40 items")
@@ -289,7 +297,7 @@ func RegisterOverseerr(s *mcp.Server, o *overseerr.Client, col *Collector) {
 		return nil, out, nil
 	})
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "overseerr_search",
+		Name: "overseerr_search", Title: "Search Overseerr",
 		Description: "Search Overseerr for movies and TV shows. Shows whether each title is already requested or available.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SearchIn) (*mcp.CallToolResult, SearchOut, error) {
@@ -297,19 +305,19 @@ func RegisterOverseerr(s *mcp.Server, o *overseerr.Client, col *Collector) {
 		return nil, SearchOut{Results: candidates(rs, 10)}, err
 	})
 	mcp.AddTool(s, &mcp.Tool{
-		Name: "overseerr_request_title",
+		Name: "overseerr_request_title", Title: "Request a title",
 		Description: "Request a movie or TV show in Overseerr by name. Finds the best match and requests it in one step. " +
 			"If the title is ambiguous it requests nothing and returns candidates; then use overseerr_request_by_id. " +
 			"Skips titles that are already requested or available.",
-		Annotations: additive,
+		Annotations: addOnce,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in RequestTitleIn) (*mcp.CallToolResult, RequestOut, error) {
 		out, err := RequestByTitle(ctx, o, in)
 		return nil, out, err
 	})
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "overseerr_request_by_id",
+		Name: "overseerr_request_by_id", Title: "Request by TMDB id",
 		Description: "Request a specific movie or show in Overseerr by TMDB id (from overseerr_search).",
-		Annotations: additive,
+		Annotations: addOnce,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in RequestIDIn) (*mcp.CallToolResult, RequestOut, error) {
 		if in.MediaType != "movie" && in.MediaType != "tv" {
 			return nil, RequestOut{}, fmt.Errorf("media_type must be movie or tv")
@@ -318,11 +326,15 @@ func RegisterOverseerr(s *mcp.Server, o *overseerr.Client, col *Collector) {
 		return nil, out, err
 	})
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "overseerr_list_requests",
+		Name: "overseerr_list_requests", Title: "List requests",
 		Description: "List recent Overseerr requests and their status.",
 		Annotations: readOnly,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ListRequestsIn) (*mcp.CallToolResult, ListRequestsOut, error) {
-		rs, err := o.ListRequests(ctx, strings.ToLower(in.Filter), in.Limit)
-		return nil, ListRequestsOut{Requests: rs}, err
+		rs, total, err := o.ListRequests(ctx, strings.ToLower(in.Filter), in.Limit)
+		out := ListRequestsOut{Requests: rs, Total: total}
+		if total > len(rs) {
+			out.Hint = fmt.Sprintf("showing the newest %d of %d; use filter to narrow, or raise limit (max 50)", len(rs), total)
+		}
+		return nil, out, err
 	})
 }

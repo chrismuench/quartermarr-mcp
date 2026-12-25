@@ -49,25 +49,27 @@ func (c *Client) path() string {
 }
 
 // List returns library items whose title contains filter (all if empty), capped at limit.
-func (c *Client) List(ctx context.Context, filter string, limit int) ([]Item, error) {
+// List returns up to limit titles containing filter, and how many titles matched in total.
+func (c *Client) List(ctx context.Context, filter string, limit int) ([]Item, int, error) {
 	var all []Item
 	if err := c.c.Do(ctx, http.MethodGet, c.path(), nil, nil, &all); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if limit <= 0 {
 		limit = 50
 	}
 	f := strings.ToLower(filter)
-	var out []Item
+	out := []Item{}
+	total := 0
 	for _, it := range all {
 		if f == "" || strings.Contains(strings.ToLower(it.Title), f) {
-			out = append(out, it)
-			if len(out) >= limit {
-				break
+			total++
+			if len(out) < limit {
+				out = append(out, it)
 			}
 		}
 	}
-	return out, nil
+	return out, total, nil
 }
 
 type QueueItem struct {

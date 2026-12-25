@@ -77,12 +77,12 @@ func findCollection(ctx context.Context, p *plex.Client, lib *plex.Library, name
 }
 
 func RegisterPlex(s *mcp.Server, p *plex.Client) {
-	mcp.AddTool(s, &mcp.Tool{Name: "plex_libraries", Description: "List Plex libraries.", Annotations: readOnly},
+	mcp.AddTool(s, &mcp.Tool{Name: "plex_libraries", Title: "List Plex libraries", Description: "List Plex libraries.", Annotations: readOnly},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ NoIn) (*mcp.CallToolResult, LibrariesOut, error) {
 			l, err := p.Libraries(ctx)
 			return nil, LibrariesOut{Libraries: l}, err
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "plex_search", Description: "Search one Plex library by title.", Annotations: readOnly},
+	mcp.AddTool(s, &mcp.Tool{Name: "plex_search", Title: "Search Plex", Description: "Search one Plex library by title.", Annotations: readOnly},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in PlexSearchIn) (*mcp.CallToolResult, PlexItemsOut, error) {
 			lib, err := p.FindLibrary(ctx, in.Library)
 			if err != nil {
@@ -91,7 +91,7 @@ func RegisterPlex(s *mcp.Server, p *plex.Client) {
 			items, err := p.Search(ctx, lib, in.Query)
 			return nil, PlexItemsOut{Items: items}, err
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "plex_collections", Description: "List collections in a Plex library, or the titles inside one collection.", Annotations: readOnly},
+	mcp.AddTool(s, &mcp.Tool{Name: "plex_collections", Title: "List Plex collections", Description: "List collections in a Plex library, or the titles inside one collection.", Annotations: readOnly},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in CollectionsIn) (*mcp.CallToolResult, PlexItemsOut, error) {
 			lib, err := p.FindLibrary(ctx, in.Library)
 			if err != nil {
@@ -112,9 +112,9 @@ func RegisterPlex(s *mcp.Server, p *plex.Client) {
 			return nil, PlexItemsOut{Items: items}, err
 		})
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "plex_add_to_collection",
+		Name: "plex_add_to_collection", Title: "Add to Plex collection",
 		Description: "Add titles (by name) to a Plex collection, creating the collection if needed. Titles must already be in the Plex library.",
-		Annotations: additive,
+		Annotations: addOnce,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in CollectionEditIn) (*mcp.CallToolResult, CollectionEditOut, error) {
 		lib, err := p.FindLibrary(ctx, in.Library)
 		if err != nil {
@@ -143,9 +143,9 @@ func RegisterPlex(s *mcp.Server, p *plex.Client) {
 		return nil, out, err
 	})
 	mcp.AddTool(s, &mcp.Tool{
-		Name:        "plex_remove_from_collection",
+		Name: "plex_remove_from_collection", Title: "Remove from Plex collection",
 		Description: "Remove titles (by name) from a Plex collection. The titles stay in the library.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: nil},
+		Annotations: removes,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in CollectionEditIn) (*mcp.CallToolResult, CollectionEditOut, error) {
 		lib, err := p.FindLibrary(ctx, in.Library)
 		if err != nil {

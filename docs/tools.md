@@ -9,7 +9,7 @@
 | `overseerr_request_by_id` | Request a specific TMDB id (used after an ambiguous title). |
 | `overseerr_discover` | Find titles by keyword, genre, rating, votes and year. Shows what is already requested or available. Keyword matching is loose, so the assistant reviews the list. |
 | `overseerr_request_many` | Request up to 40 titles at once (title+year or TMDB id). Give `collection` and `library` to also queue them for a Plex collection. |
-| `overseerr_list_requests` | Recent requests and status. Filter: `all`, `pending`, `approved`, `available`, `processing`. |
+| `overseerr_list_requests` | Recent requests and status (newest 20, up to 50 with `limit`). Filter: `all`, `pending`, `approved`, `available`, `processing`. Also returns `total`, so the assistant knows when there are more. |
 
 How `overseerr_request_title` decides:
 
@@ -48,7 +48,7 @@ Typical flow: ask for "highly rated Christmas comedies", the assistant calls `ov
 
 ## Sonarr and Radarr
 
-`sonarr_list`, `sonarr_queue`, `sonarr_search` and the same three for `radarr_`. List shows the library, queue shows active downloads with progress and errors, search tells the app to look for releases of an item already in its library.
+`sonarr_list`, `sonarr_queue`, `sonarr_search` and the same three for `radarr_`. List shows the library (50 titles unless you give `limit`, plus `total` and `truncated` so the assistant can narrow with `filter`), queue shows active downloads with progress and errors, search tells the app to look for releases of an item already in its library.
 
 ## Example prompts
 

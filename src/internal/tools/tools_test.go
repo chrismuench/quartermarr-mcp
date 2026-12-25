@@ -31,8 +31,8 @@ func (f *fakeSeerr) Request(_ context.Context, mt string, id int, _ []int, _ boo
 	}
 	return &overseerr.RequestInfo{ID: 7, Status: 1}, nil
 }
-func (f *fakeSeerr) ListRequests(context.Context, string, int) ([]overseerr.RequestSummary, error) {
-	return nil, nil
+func (f *fakeSeerr) ListRequests(context.Context, string, int) ([]overseerr.RequestSummary, int, error) {
+	return nil, 0, nil
 }
 
 func movie(id int, title, date string, status int) overseerr.Result {

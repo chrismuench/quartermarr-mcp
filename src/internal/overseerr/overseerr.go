@@ -185,7 +185,8 @@ type RequestSummary struct {
 }
 
 // ListRequests returns recent requests. filter is one of all, pending, approved, available, processing.
-func (c *Client) ListRequests(ctx context.Context, filter string, take int) ([]RequestSummary, error) {
+// ListRequests returns the newest take requests matching filter, and how many match in total.
+func (c *Client) ListRequests(ctx context.Context, filter string, take int) ([]RequestSummary, int, error) {
 	if filter == "" {
 		filter = "all"
 	}
@@ -193,6 +194,9 @@ func (c *Client) ListRequests(ctx context.Context, filter string, take int) ([]R
 		take = 20
 	}
 	var out struct {
+		PageInfo struct {
+			Results int `json:"results"`
+		} `json:"pageInfo"`
 		Results []struct {
 			ID          int    `json:"id"`
 			Status      int    `json:"status"`
@@ -208,7 +212,7 @@ func (c *Client) ListRequests(ctx context.Context, filter string, take int) ([]R
 	}
 	q := url.Values{"take": {strconv.Itoa(take)}, "sort": {"added"}, "filter": {filter}}
 	if err := c.do(ctx, http.MethodGet, "/request", q, nil, &out); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var res []RequestSummary
 	for _, r := range out.Results {
@@ -230,7 +234,7 @@ func (c *Client) ListRequests(ctx context.Context, filter string, take int) ([]R
 		s.Title = c.title(ctx, r.Type, r.Media.TmdbID)
 		res = append(res, s)
 	}
-	return res, nil
+	return res, out.PageInfo.Results, nil
 }
 
 func (c *Client) title(ctx context.Context, mediaType string, id int) string {
