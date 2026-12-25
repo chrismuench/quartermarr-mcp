@@ -50,7 +50,7 @@ claude mcp add --transport http quartermarr http://192.168.1.10:8080/mcp \
 - [Getting started](docs/getting-started.md)
 - [Configuration](docs/configuration.md)
 - [Tools and example prompts](docs/tools.md)
-- [Unraid](docs/unraid.md) (template included in `unraid/`)
+- [Unraid](docs/unraid.md) (template in [chrismuench/unraid-templates](https://github.com/chrismuench/unraid-templates))
 - [Security](docs/security.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Releasing](docs/releasing.md)

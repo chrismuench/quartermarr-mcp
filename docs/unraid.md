@@ -16,7 +16,7 @@ Quartermarr runs on Unraid as a small container that your AI client connects to 
 
 ## Install
 
-Quartermarr is not in Community Applications yet, so you add its template by hand.
+Once Quartermarr is listed in Community Applications, search for it in the **Apps** tab, then continue at step 3 (still run the `mkdir` and `chown` from step 1 first). Until then, add the template by hand:
 
 1. In the Unraid terminal, create the appdata folder and download the template:
 
@@ -24,7 +24,7 @@ Quartermarr is not in Community Applications yet, so you add its template by han
    mkdir -p /mnt/user/appdata/quartermarr
    chown 99:100 /mnt/user/appdata/quartermarr
    wget -O /boot/config/plugins/dockerMan/templates-user/my-quartermarr.xml \
-     https://raw.githubusercontent.com/chrismuench/quartermarr-mcp/main/unraid/quartermarr.xml
+     https://raw.githubusercontent.com/chrismuench/unraid-templates/main/templates/quartermarr.xml
    ```
 
    The `chown` matters. The container runs as `nobody:users` (99:100) like most Unraid apps. If Unraid creates the folder itself it is owned by root, the token cannot be saved, and you get a new token on every restart.

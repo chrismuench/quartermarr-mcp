@@ -15,4 +15,4 @@ GitHub creates new container packages as private. After the first release, open 
 
 ## Unraid template
 
-`unraid/quartermarr.xml` is served from the `main` branch. Edit it there when variables change.
+The template lives in [chrismuench/unraid-templates](https://github.com/chrismuench/unraid-templates) (`templates/quartermarr.xml`), which Community Applications reads. Edit it there when variables change, and list new settings in [Unraid](unraid.md#updating): existing containers keep their old copy of the template.
